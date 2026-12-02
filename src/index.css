@@ -28,6 +28,10 @@
     scroll-behavior: smooth;
   }
 
+  body {
+    overflow-x: hidden;
+  }
+
   .font-display {
     font-family: var(--font-display);
   }

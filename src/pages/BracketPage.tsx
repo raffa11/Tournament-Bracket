@@ -321,14 +321,14 @@ export function BracketPage({
     <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       {/* Header & Controls */}
       <div className="flex flex-col gap-4 border-b border-[#E2E6DF] pb-6 md:flex-row md:items-end md:justify-between">
-        <div>
-          <p className="text-xs font-bold tracking-widest text-[#15803D]">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold tracking-widest text-[#15803D] sm:text-xs">
             BAGAN SISTEM GUGUR (SINGLE ELIMINATION)
           </p>
-          <h1 className="font-display mt-1 text-4xl font-extrabold tracking-tight text-[#0B0D0F]">
+          <h1 className="font-display mt-1 text-[1.75rem] font-extrabold tracking-tight text-[#0B0D0F] sm:text-4xl">
             Bracket Turnamen
           </h1>
-          <p className="mt-1 text-sm text-[#525A65]">
+          <p className="mt-1 text-sm leading-relaxed text-[#525A65]">
             Struktur bagan disiapkan lengkap sejak awal untuk kategori 8, 16, dan 32
             peserta hingga Grand Final.
           </p>
@@ -338,7 +338,7 @@ export function BracketPage({
           <div
             role="group"
             aria-label="Pilih ukuran bagan turnamen"
-            className="flex flex-wrap items-center gap-1 rounded-full border border-[#E2E6DF] bg-white p-1"
+            className="flex w-full max-w-full flex-wrap items-center gap-1 overflow-x-auto rounded-full border border-[#E2E6DF] bg-white p-1 sm:w-auto"
           >
             {BRACKET_SIZE_PRESETS.map((preset) => {
               const selected = selectedPreset === preset;
@@ -523,7 +523,7 @@ export function BracketPage({
           </div>
 
           {/* Dynamic Stage Scroll Navigator & Progress Controls */}
-          <div className="sticky top-[4.5rem] z-20 mt-5 rounded-2xl border border-[#E2E6DF] bg-white/95 p-2.5 shadow-xs backdrop-blur-xs sm:px-3.5">
+          <div className="sticky top-[4.25rem] z-20 mt-5 rounded-2xl border border-[#E2E6DF] bg-white/95 p-2.5 shadow-xs backdrop-blur-xs sm:top-[4.5rem] sm:px-3.5">
             <div className="flex items-center justify-between gap-2">
               <div
                 ref={tabListRef}

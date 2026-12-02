@@ -69,14 +69,14 @@ export function MatchesPage({ matches, onNavigate }: MatchesPageProps) {
   return (
     <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <div className="flex flex-col gap-4 border-b border-[#E2E6DF] pb-6 md:flex-row md:items-end md:justify-between">
-        <div>
-          <p className="text-xs font-bold tracking-widest text-[#15803D]">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold tracking-widest text-[#15803D] sm:text-xs">
             JADWAL & TIMER PERTANDINGAN LANGSUNG
           </p>
-          <h1 className="font-display mt-1 text-4xl font-extrabold tracking-tight text-[#0B0D0F]">
+          <h1 className="font-display mt-1 text-[1.75rem] font-extrabold tracking-tight text-[#0B0D0F] sm:text-4xl">
             Daftar Pertandingan
           </h1>
-          <p className="mt-1 text-sm text-[#525A65]">
+          <p className="mt-1 text-sm leading-relaxed text-[#525A65]">
             Pantau status check-in pemain, timer pertandingan berlangsung secara
             langsung, dan hasil babak gugur.
           </p>
@@ -85,7 +85,7 @@ export function MatchesPage({ matches, onNavigate }: MatchesPageProps) {
         <div
           role="group"
           aria-label="Filter status pertandingan"
-          className="flex flex-wrap items-center gap-1 rounded-full border border-[#E2E6DF] bg-white p-1"
+          className="flex w-full flex-wrap items-center gap-1 overflow-x-auto rounded-full border border-[#E2E6DF] bg-white p-1 sm:w-auto"
         >
           {(['Semua', 'Berlangsung', 'Terjadwal', 'Selesai'] as MatchFilter[]).map(
             (tab) => (

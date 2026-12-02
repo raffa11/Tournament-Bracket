@@ -357,13 +357,13 @@ export function RegisterPage({
   return (
     <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <div className="max-w-2xl">
-        <p className="text-xs font-bold tracking-widest text-[#15803D]">
+        <p className="text-[11px] font-bold tracking-widest text-[#15803D] sm:text-xs">
           FORMULIR PENDAFTARAN PESERTA
         </p>
-        <h1 className="font-display mt-2 text-4xl font-extrabold tracking-tight text-[#0B0D0F]">
+        <h1 className="font-display mt-2 text-[1.75rem] font-extrabold tracking-tight text-[#0B0D0F] sm:text-4xl">
           Daftar {config.name}
         </h1>
-        <p className="mt-2 text-sm text-[#525A65]">
+        <p className="mt-2 text-sm leading-relaxed text-[#525A65]">
           Lengkapi data diri Anda, lalu lanjutkan ke pembayaran via GoPay atau QRIS dan
           unggah bukti transfer untuk verifikasi panitia.
         </p>
@@ -372,21 +372,21 @@ export function RegisterPage({
       {/* Stepper 2 Tahap */}
       <div
         aria-label="Tahapan pendaftaran"
-        className="mt-6 flex flex-wrap items-center gap-3"
+        className="mt-6 flex flex-wrap items-center gap-2 sm:gap-3"
       >
         <button
           type="button"
           onClick={() => setStep('details')}
-          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold transition-colors ${
+          className={`inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full border px-3 py-2 text-[11px] font-bold transition-colors sm:flex-none sm:px-4 sm:text-xs ${
             step === 'details'
               ? 'border-[#0B0D0F] bg-[#0B0D0F] text-[#C4F135]'
               : 'border-[#15803D] bg-white text-[#15803D]'
           }`}
         >
           <span className="font-mono-tabular">01</span>
-          <span>Data Diri Peserta</span>
+          <span className="truncate">Data Diri</span>
         </button>
-        <span className="text-xs text-[#525A65]" aria-hidden="true">
+        <span className="hidden text-xs text-[#525A65] sm:inline" aria-hidden="true">
           →
         </span>
         <button
@@ -395,14 +395,14 @@ export function RegisterPage({
             if (step === 'payment') return;
             handleContinueToPayment();
           }}
-          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold transition-colors ${
+          className={`inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full border px-3 py-2 text-[11px] font-bold transition-colors sm:flex-none sm:px-4 sm:text-xs ${
             step === 'payment'
               ? 'border-[#0B0D0F] bg-[#0B0D0F] text-[#C4F135]'
               : 'border-[#E2E6DF] bg-white text-[#525A65] hover:border-[#0B0D0F] hover:text-[#0B0D0F]'
           }`}
         >
           <span className="font-mono-tabular">02</span>
-          <span>Pembayaran & Upload Bukti</span>
+          <span className="truncate">Pembayaran</span>
         </button>
       </div>
 
@@ -599,7 +599,7 @@ export function RegisterPage({
                 )}
               </div>
 
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                 <p className="text-xs text-[#525A65]">
                   Email & nomor WhatsApp Anda dirahasiakan dan tidak ditampilkan di
                   daftar peserta publik.
@@ -608,7 +608,7 @@ export function RegisterPage({
                   type="button"
                   onClick={handleContinueToPayment}
                   disabled={registrationDisabled || submitting}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#C4F135] px-6 py-2.5 text-sm font-bold text-[#0B0D0F] transition-colors hover:bg-[#B5E322] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#C4F135] px-6 py-2.5 text-sm font-bold text-[#0B0D0F] transition-colors hover:bg-[#B5E322] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                 >
                   <span>Lanjut ke Pembayaran</span>
                   <ArrowRight className="h-4 w-4" />
@@ -928,7 +928,7 @@ export function RegisterPage({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#E2E6DF] pt-5">
+              <div className="flex flex-col gap-3 border-t border-[#E2E6DF] pt-5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                 <button
                   type="button"
                   onClick={() => {
@@ -936,7 +936,7 @@ export function RegisterPage({
                     setStep('details');
                   }}
                   disabled={submitting}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#0B0D0F] bg-white px-5 py-2.5 text-sm font-semibold text-[#0B0D0F] transition-colors hover:bg-[#0B0D0F] hover:text-white disabled:opacity-50"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[#0B0D0F] bg-white px-5 py-2.5 text-sm font-semibold text-[#0B0D0F] transition-colors hover:bg-[#0B0D0F] hover:text-white disabled:opacity-50 sm:w-auto"
                 >
                   <ArrowLeft className="h-4 w-4" />
                   <span>Kembali ke Data Diri</span>
@@ -945,9 +945,12 @@ export function RegisterPage({
                 <button
                   type="submit"
                   disabled={registrationDisabled || submitting}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#C4F135] px-6 py-2.5 text-sm font-bold text-[#0B0D0F] transition-colors hover:bg-[#B5E322] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#C4F135] px-6 py-2.5 text-sm font-bold text-[#0B0D0F] transition-colors hover:bg-[#B5E322] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                 >
-                  <span>
+                  <span className="sm:hidden">
+                    {submitting ? 'Mengirim...' : 'Kirim Pendaftaran'}
+                  </span>
+                  <span className="hidden sm:inline">
                     {submitting
                       ? 'Mengunggah & Mengirim Data...'
                       : 'Kirim Pendaftaran & Bukti Pembayaran'}

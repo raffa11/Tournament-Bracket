@@ -233,26 +233,26 @@ export function HomePage({
             className="absolute inset-0 bg-gradient-to-t from-[#0B0D0F] via-transparent to-[#0B0D0F]/40"
           />
 
-          <div className="relative z-10 grid items-center gap-8 px-6 py-10 sm:px-10 sm:py-14 lg:grid-cols-12 lg:gap-10 lg:px-12 lg:py-16">
+          <div className="relative z-10 grid items-center gap-8 px-5 py-8 sm:px-10 sm:py-14 lg:grid-cols-12 lg:gap-10 lg:px-12 lg:py-16">
             {/* Kolom Kiri: Headline Editorial, CTA Lime & Statistik Ringkas */}
-            <div className="flex flex-col gap-7 lg:col-span-7">
+            <div className="flex flex-col gap-6 sm:gap-7 lg:col-span-7">
               <div>
-                <p className="text-xs font-bold tracking-widest text-[#C4F135]">
+                <p className="text-[11px] font-bold tracking-widest text-[#C4F135] sm:text-xs">
                   TURNAMEN RESMI SISTEM GUGUR · RUANG GAMING
                 </p>
-                <h1 className="font-display mt-3 max-w-2xl text-balance text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl">
+                <h1 className="font-display mt-3 max-w-2xl text-balance text-[2rem] font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
                   {config.name}
                 </h1>
-                <p className="mt-4 max-w-xl text-base leading-relaxed text-white/75 sm:text-lg">
+                <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/75 sm:text-lg">
                   {config.description}
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3.5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3.5">
                 <button
                   type="button"
                   onClick={() => onNavigate('register')}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#C4F135] px-6 py-3 text-sm font-bold text-[#0B0D0F] transition-colors hover:bg-[#B5E322] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#C4F135] px-6 py-3 text-sm font-bold text-[#0B0D0F] transition-colors hover:bg-[#B5E322] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto"
                 >
                   <span>Daftar Sebagai Peserta</span>
                   <ArrowRight className="h-4 w-4" />
@@ -260,36 +260,36 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={() => onNavigate('bracket')}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 py-3 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:border-[#C4F135] hover:text-[#C4F135] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C4F135]"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 py-3 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:border-[#C4F135] hover:text-[#C4F135] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C4F135] sm:w-auto"
                 >
                   <span>Lihat Bracket Turnamen</span>
                 </button>
               </div>
 
               {/* Inline Divider Stats inside Dark Arena */}
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-4 border-t border-white/15 pt-6 sm:gap-x-8">
-                <div>
-                  <p className="font-mono-tabular whitespace-nowrap text-xl font-extrabold text-[#C4F135] sm:text-2xl">
+              <div className="grid grid-cols-3 gap-3 border-t border-white/15 pt-5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-8 sm:gap-y-4 sm:pt-6">
+                <div className="min-w-0">
+                  <p className="font-mono-tabular text-lg font-extrabold text-[#C4F135] sm:whitespace-nowrap sm:text-2xl">
                     {confirmedCount}/{config.maxParticipants}
                   </p>
-                  <p className="mt-0.5 text-xs font-medium text-white/70">
+                  <p className="mt-0.5 text-[11px] font-medium leading-snug text-white/70 sm:text-xs">
                     Peserta Masuk
-                    {pendingCount > 0 ? ` (+${pendingCount} menunggu)` : ''}
+                    {pendingCount > 0 ? ` (+${pendingCount})` : ''}
                   </p>
                 </div>
-                <div className="border-l border-white/15 pl-6 sm:pl-8">
-                  <p className="font-mono-tabular whitespace-nowrap text-xl font-extrabold text-white sm:text-2xl">
+                <div className="min-w-0 border-l border-white/15 pl-3 sm:pl-8">
+                  <p className="font-mono-tabular text-lg font-extrabold text-white sm:whitespace-nowrap sm:text-2xl">
                     {matches.length}
                   </p>
-                  <p className="mt-0.5 text-xs font-medium text-white/70">
+                  <p className="mt-0.5 text-[11px] font-medium leading-snug text-white/70 sm:text-xs">
                     Total Laga
                   </p>
                 </div>
-                <div className="border-l border-white/15 pl-6 sm:pl-8">
-                  <p className="font-mono-tabular whitespace-nowrap text-xl font-extrabold text-white sm:text-2xl">
+                <div className="min-w-0 border-l border-white/15 pl-3 sm:pl-8">
+                  <p className="font-mono-tabular text-lg font-extrabold text-white sm:whitespace-nowrap sm:text-2xl">
                     {formatIdr(config.entryFeeIdr)}
                   </p>
-                  <p className="mt-0.5 text-xs font-medium text-white/70">
+                  <p className="mt-0.5 text-[11px] font-medium leading-snug text-white/70 sm:text-xs">
                     Biaya Masuk
                   </p>
                 </div>
@@ -299,7 +299,7 @@ export function HomePage({
             {/* Kolom Kanan: Kartu Siaran Sorotan Transparan */}
             <div className="lg:col-span-5">
               <div
-                className={`rounded-2xl border bg-[#14191F]/85 p-6 backdrop-blur-md ${
+                className={`rounded-2xl border bg-[#14191F]/85 p-5 backdrop-blur-md sm:p-6 ${
                   liveMatch?.status === 'Live'
                     ? 'border-[#E11D48]'
                     : 'border-white/15'
@@ -503,10 +503,10 @@ export function HomePage({
       {/* Section 2: Featured Matchday Visual Cards (4 Kartu Sorotan) */}
       <section className="mx-auto mt-12 max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col items-center text-center">
-          <p className="text-xs font-bold tracking-widest text-[#15803D]">
+          <p className="text-[11px] font-bold tracking-widest text-[#15803D] sm:text-xs">
             SOROTAN ARENA TURNAMEN
           </p>
-          <h2 className="font-display mt-2 max-w-xl text-balance text-3xl font-extrabold tracking-tight text-[#0B0D0F] sm:text-4xl">
+          <h2 className="font-display mt-2 max-w-xl text-balance text-2xl font-extrabold tracking-tight text-[#0B0D0F] sm:text-4xl">
             Laga & momen yang paling dinantikan.
           </h2>
           <div className="mt-4 flex items-center gap-2.5">
@@ -589,10 +589,10 @@ export function HomePage({
         <div className="pitch-glow-canvas rounded-3xl border border-[#E2E6DF] bg-white p-6 sm:p-10">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E6DF] pb-5">
             <div>
-              <p className="text-xs font-bold tracking-widest text-[#15803D]">
+              <p className="text-[11px] font-bold tracking-widest text-[#15803D] sm:text-xs">
                 PAPAN PERTANDINGAN HARI INI
               </p>
-              <h2 className="font-display mt-1.5 text-3xl font-extrabold tracking-tight text-[#0B0D0F] sm:text-4xl">
+              <h2 className="font-display mt-1.5 text-2xl font-extrabold tracking-tight text-[#0B0D0F] sm:text-4xl">
                 Progres & Jadwal Pertandingan
               </h2>
               <p className="mt-1 text-sm text-[#525A65]">

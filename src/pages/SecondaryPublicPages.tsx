@@ -50,14 +50,14 @@ export function ResultsPage({
   return (
     <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <div className="flex flex-col gap-4 border-b border-[#E2E6DF] pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-bold tracking-widest text-[#15803D]">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold tracking-widest text-[#15803D] sm:text-xs">
             RIWAYAT & SKOR PERTANDINGAN RESMI
           </p>
-          <h1 className="font-display mt-1 text-4xl font-extrabold tracking-tight text-[#0B0D0F]">
+          <h1 className="font-display mt-1 text-[1.75rem] font-extrabold tracking-tight text-[#0B0D0F] sm:text-4xl">
             Hasil & Riwayat Laga
           </h1>
-          <p className="mt-1 text-sm text-[#525A65]">
+          <p className="mt-1 text-sm leading-relaxed text-[#525A65]">
             Rekam jejak skor resmi yang telah disahkan panitia, adu penalti, keputusan
             Walkover, dan peserta yang melaju.
           </p>
@@ -65,7 +65,7 @@ export function ResultsPage({
         <button
           type="button"
           onClick={() => onNavigate('bracket')}
-          className="inline-flex min-h-11 self-start items-center rounded-full border border-[#0B0D0F] bg-white px-5 py-2 text-sm font-semibold text-[#0B0D0F] transition-colors hover:bg-[#0B0D0F] hover:text-white sm:self-auto"
+          className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-[#0B0D0F] bg-white px-5 py-2 text-sm font-semibold text-[#0B0D0F] transition-colors hover:bg-[#0B0D0F] hover:text-white sm:w-auto sm:self-auto"
         >
           Lihat Bagan Lengkap
         </button>
@@ -130,7 +130,7 @@ export function ResultsPage({
           <div
             role="group"
             aria-label="Filter babak riwayat pertandingan"
-            className="flex flex-wrap items-center gap-1 rounded-full border border-[#E2E6DF] bg-white p-1"
+            className="flex w-full flex-wrap items-center gap-1 overflow-x-auto rounded-full border border-[#E2E6DF] bg-white p-1 sm:w-auto"
           >
             {roundOptions.map((round) => (
               <button
@@ -335,18 +335,18 @@ export function RulesPage({
 }) {
   return (
     <section className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-      <p className="text-xs font-bold tracking-widest text-[#15803D]">
+      <p className="text-[11px] font-bold tracking-widest text-[#15803D] sm:text-xs">
         REGULASI & PROTOKOL PERTANDINGAN
       </p>
-      <h1 className="font-display mt-1 text-4xl font-extrabold tracking-tight text-[#0B0D0F]">
+      <h1 className="font-display mt-1 text-[1.75rem] font-extrabold tracking-tight text-[#0B0D0F] sm:text-4xl">
         Peraturan Turnamen
       </h1>
-      <p className="mt-2 text-sm text-[#525A65]">
+      <p className="mt-2 text-sm leading-relaxed text-[#525A65]">
         Regulasi resmi dan standar durasi timer pertandingan untuk {config.name}.
       </p>
 
-      <div className="mt-6 grid gap-4 rounded-3xl border border-[#E2E6DF] bg-white p-5 sm:grid-cols-3">
-        <div>
+      <div className="mt-6 grid gap-4 rounded-3xl border border-[#E2E6DF] bg-white p-4 sm:grid-cols-3 sm:p-5">
+        <div className="rounded-2xl bg-[#F4F5F2]/70 p-3 sm:bg-transparent sm:p-0">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-[#525A65]">
             <Calendar className="h-3.5 w-3.5 text-[#15803D]" />
             <span>Jadwal Pelaksanaan</span>
@@ -355,7 +355,7 @@ export function RulesPage({
             {formatIndonesianFullDate(config.tournamentStartAt, config.timezone)}
           </p>
         </div>
-        <div>
+        <div className="rounded-2xl bg-[#F4F5F2]/70 p-3 sm:bg-transparent sm:p-0">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-[#525A65]">
             <MapPin className="h-3.5 w-3.5 text-[#15803D]" />
             <span>Lokasi Venue</span>
@@ -365,7 +365,7 @@ export function RulesPage({
           </p>
           <p className="text-xs text-[#525A65]">{TOURNAMENT_VENUE.placeName}</p>
         </div>
-        <div>
+        <div className="rounded-2xl bg-[#F4F5F2]/70 p-3 sm:bg-transparent sm:p-0">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-[#525A65]">
             <ShieldCheck className="h-3.5 w-3.5 text-[#15803D]" />
             <span>Biaya Pendaftaran</span>
@@ -469,7 +469,7 @@ export function ChampionPage({
 
           {champion ? (
             <>
-              <h1 className="font-display text-4xl font-extrabold text-white sm:text-5xl">
+              <h1 className="font-display text-3xl font-extrabold text-white sm:text-5xl">
                 {champion.fullName}
               </h1>
               <p className="text-base font-medium text-white/75">
@@ -489,7 +489,7 @@ export function ChampionPage({
             </>
           ) : (
             <>
-              <h1 className="font-display text-4xl font-extrabold text-white sm:text-5xl">
+              <h1 className="font-display text-3xl font-extrabold text-white sm:text-5xl">
                 Juara Belum Ditentukan
               </h1>
               <p className="text-sm leading-relaxed text-white/70 sm:text-base">
