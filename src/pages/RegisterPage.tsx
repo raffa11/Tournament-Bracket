@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Download,
   Image as ImageIcon,
   QrCode,
   Smartphone,
@@ -770,13 +771,13 @@ export function RegisterPage({
                   <p className="text-xs font-bold tracking-wider text-[#15803D]">
                     PEMBAYARAN VIA QRIS · {TOURNAMENT_PAYMENT_CHANNELS.qris.merchantName.toUpperCase()}
                   </p>
-                  <div className="mt-4 flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+                  <div className="mt-4 flex flex-col items-center gap-5 sm:flex-row sm:items-start">
                     {qrisImageUrl ? (
-                      <div className="overflow-hidden rounded-2xl border border-[#E2E6DF] bg-white p-3">
+                      <div className="shrink-0 overflow-hidden rounded-2xl border border-[#E2E6DF] bg-white p-2.5">
                         <img
                           src={qrisImageUrl}
-                          alt="Kode QRIS Pembayaran Efootball Tournament By Ruang Gaming"
-                          className="h-52 w-52 object-contain"
+                          alt={`Kode QRIS ${TOURNAMENT_PAYMENT_CHANNELS.qris.merchantName}`}
+                          className="h-auto w-56 rounded-xl object-contain sm:w-64"
                         />
                       </div>
                     ) : (
@@ -791,15 +792,33 @@ export function RegisterPage({
                         </p>
                       </div>
                     )}
-                    <div className="space-y-2 text-xs text-[#525A65]">
-                      <p className="text-sm font-bold text-[#0B0D0F]">
-                        Nominal Scan: {formatIdr(config.entryFeeIdr)}
-                      </p>
-                      <p>
+                    <div className="space-y-3 text-xs text-[#525A65]">
+                      <div className="space-y-1">
+                        <p className="text-sm font-bold text-[#0B0D0F]">
+                          Nominal Scan: {formatIdr(config.entryFeeIdr)}
+                        </p>
+                        <p className="font-medium text-[#0B0D0F]">
+                          Merchant: {TOURNAMENT_PAYMENT_CHANNELS.qris.merchantName}
+                        </p>
+                        <p className="font-mono-tabular text-[11px] text-[#525A65]">
+                          NMID: {TOURNAMENT_PAYMENT_CHANNELS.qris.nmid}
+                        </p>
+                      </div>
+                      <p className="leading-relaxed">
                         {qrisImageUrl
-                          ? 'Scan kode QRIS di samping menggunakan aplikasi e-wallet atau mobile banking Anda, lalu unggah screenshot bukti pembayaran berhasil.'
-                          : 'Gambar QRIS akan tampil otomatis setelah administrator mengatur URL/gambar QRIS di environment variabel. Untuk saat ini Anda juga dapat membayar langsung ke GoPay 083139524955 a.n. Muhammad Raffa Al Farizzi.'}
+                          ? 'Scan kode QRIS di samping menggunakan aplikasi GoPay, OVO, DANA, ShopeePay, atau Mobile Banking Anda, lalu unggah screenshot bukti pembayaran berhasil di bawah.'
+                          : 'Gambar QRIS akan tampil otomatis setelah administrator mengatur URL/gambar QRIS di environment variabel.'}
                       </p>
+                      {qrisImageUrl && (
+                        <a
+                          href={qrisImageUrl}
+                          download="qris-ruang-gaming.jpeg"
+                          className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#0B0D0F] bg-white px-4 py-2 text-xs font-bold text-[#0B0D0F] transition-colors hover:bg-[#0B0D0F] hover:text-white"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>Unduh Gambar QRIS</span>
+                        </a>
+                      )}
                     </div>
                   </div>
                 </div>

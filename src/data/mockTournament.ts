@@ -15,6 +15,9 @@ export const TROPHY_CREST_IMAGE =
 export const DAYLIGHT_TROPHY_IMAGE =
   '/src/assets/images/trophy_daylight_editorial_1796125654089.jpg';
 
+export const DEFAULT_QRIS_IMAGE_PATH =
+  '/assets/aistudio/WhatsApp_Image_2026-12-02_at_18.53.11_0106f256.jpeg';
+
 export const TOURNAMENT_PAYMENT_CHANNELS = {
   gopay: {
     id: 'gopay' as const,
@@ -25,8 +28,11 @@ export const TOURNAMENT_PAYMENT_CHANNELS = {
   qris: {
     id: 'qris' as const,
     label: 'QRIS',
-    merchantName: 'Ruang Gaming',
-    imageUrl: sanitizeSafeMediaUrl(import.meta.env.VITE_QRIS_IMAGE_URL || ''),
+    merchantName: 'foerzz cuy',
+    nmid: 'ID1026481050999',
+    imageUrl:
+      sanitizeSafeMediaUrl(import.meta.env.VITE_QRIS_IMAGE_URL || '') ||
+      DEFAULT_QRIS_IMAGE_PATH,
   },
 } as const;
 
