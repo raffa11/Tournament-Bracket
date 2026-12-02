@@ -44,72 +44,82 @@ test('buildSeedOrder balances top seeds on opposite halves', () => {
   assert.deepEqual(buildSeedOrder(8), [1, 8, 4, 5, 2, 7, 3, 6]);
 });
 
-test('generateSingleEliminationBracket ignores Pending/Rejected, omits time, and fills open slot with newly confirmed player', () => {
+test('generateSingleEliminationBracket pre-builds 8/16/32 branches and puts 1-2 confirmed players in opening round (never Grand Final)', () => {
   const onlyPending = [makeParticipant(1, { status: 'Pending' })];
-  const emptyPlan = generateSingleEliminationBracket(onlyPending, sampleConfig);
-  assert.equal(emptyPlan.matches.length, 0);
-  assert.equal(emptyPlan.rounds.length, 0);
+  const empty16Plan = generateSingleEliminationBracket(onlyPending, {
+    ...sampleConfig,
+    maxParticipants: 16,
+  });
+  assert.deepEqual(
+    empty16Plan.rounds.map((r) => r.roundName),
+    ['Babak 16 Besar', 'Perempat Final', 'Semi Final', 'Grand Final']
+  );
+  assert.equal(empty16Plan.matches.length, 15);
+  assert.equal(empty16Plan.matches[0].playerA.participantId, null);
+  assert.equal(empty16Plan.matches[0].playerA.displayName, 'Menunggu Pendaftar Baru');
 
-  const oneConfirmed = [
-    makeParticipant(1, { status: 'Confirmed' }),
-    makeParticipant(2, { status: 'Pending' }),
-  ];
-  const onePlan = generateSingleEliminationBracket(oneConfirmed, sampleConfig);
-  assert.equal(onePlan.rounds.length, 1);
-  assert.equal(onePlan.matches.length, 1);
-  assert.equal(onePlan.matches[0].playerA.participantId, 'p-1');
-  assert.equal(onePlan.matches[0].playerB.participantId, null);
-  assert.equal(onePlan.matches[0].playerB.isBye, false);
-  assert.equal(onePlan.matches[0].playerB.displayName, 'Menunggu Pendaftar Baru');
-  assert.equal(onePlan.matches[0].status, 'Upcoming');
-  assert.equal(onePlan.matches[0].scheduledTime, '');
-  assert.equal(onePlan.matches[0].scheduledAtIso, null);
-
-  const twoConfirmed = [
+  const twoConfirmed16 = [
     makeParticipant(1, { status: 'Confirmed' }),
     makeParticipant(2, { status: 'Confirmed' }),
   ];
-  const twoPlan = generateSingleEliminationBracket(twoConfirmed, sampleConfig);
-  assert.equal(twoPlan.rounds.length, 1);
-  assert.equal(twoPlan.matches.length, 1);
-  assert.equal(twoPlan.matches[0].playerA.participantId, 'p-1');
-  assert.equal(twoPlan.matches[0].playerB.participantId, 'p-2');
-  assert.equal(twoPlan.matches[0].scheduledTime, '');
-  assert.equal(twoPlan.matches[0].scheduledAtIso, null);
+  const twoPlan16 = generateSingleEliminationBracket(twoConfirmed16, {
+    ...sampleConfig,
+    maxParticipants: 16,
+  });
+  assert.equal(twoPlan16.rounds.length, 4);
+  assert.equal(twoPlan16.matches.length, 15);
+  assert.equal(twoPlan16.matches[0].roundName, 'Babak 16 Besar');
+  assert.equal(twoPlan16.matches[0].playerA.participantId, 'p-1');
+  assert.equal(twoPlan16.matches[0].playerB.participantId, 'p-2');
+  assert.equal(twoPlan16.matches[0].scheduledTime, '');
+  assert.equal(twoPlan16.matches[0].scheduledAtIso, null);
+  assert.equal(twoPlan16.matches[1].playerA.displayName, 'Menunggu Pendaftar Baru');
+  assert.equal(twoPlan16.matches[1].status, 'Upcoming');
+
+  const oneConfirmed8 = [
+    makeParticipant(1, { status: 'Confirmed' }),
+    makeParticipant(2, { status: 'Pending' }),
+  ];
+  const onePlan8 = generateSingleEliminationBracket(oneConfirmed8, {
+    ...sampleConfig,
+    targetCapacity: 8,
+  });
+  assert.deepEqual(
+    onePlan8.rounds.map((r) => r.roundName),
+    ['Perempat Final', 'Semi Final', 'Grand Final']
+  );
+  assert.equal(onePlan8.matches.length, 7);
+  assert.equal(onePlan8.matches[0].roundName, 'Perempat Final');
+  assert.equal(onePlan8.matches[0].playerA.participantId, 'p-1');
+  assert.equal(onePlan8.matches[0].playerB.participantId, null);
+  assert.equal(onePlan8.matches[0].playerB.isBye, false);
+  assert.equal(onePlan8.matches[0].playerB.displayName, 'Menunggu Pendaftar Baru');
 });
 
-test('generateSingleEliminationBracket creates 3-player bracket with BYE auto-advancing top seed to Final', () => {
+test('generateSingleEliminationBracket builds full 32-player tree with 5 rounds and fills pair-by-pair', () => {
   const threePlayers = [
     makeParticipant(1),
     makeParticipant(2),
     makeParticipant(3),
   ];
-  const plan = generateSingleEliminationBracket(threePlayers, sampleConfig);
+  const plan32 = generateSingleEliminationBracket(threePlayers, {
+    ...sampleConfig,
+    targetCapacity: 32,
+  });
   assert.deepEqual(
-    plan.rounds.map((r) => r.roundName),
-    ['Semi Final', 'Grand Final']
+    plan32.rounds.map((r) => r.roundName),
+    ['Babak 32 Besar', 'Babak 16 Besar', 'Perempat Final', 'Semi Final', 'Grand Final']
   );
-  assert.equal(plan.matches.length, 3);
-
-  const semi1 = plan.matches[0];
-  const semi2 = plan.matches[1];
-  const final = plan.matches[2];
-
-  assert.equal(semi1.status, 'Bye');
-  assert.equal(semi1.winnerId, 'p-1');
-  assert.equal(semi1.playerB.isBye, true);
-
-  assert.equal(semi2.status, 'Upcoming');
-  assert.equal(semi2.playerA.participantId, 'p-2');
-  assert.equal(semi2.playerB.participantId, 'p-3');
-
-  // Seed 1 advances directly into Grand Final slot A
-  assert.equal(final.playerA.participantId, 'p-1');
-  assert.equal(final.playerB.participantId, null);
-  assert.equal(final.playerB.displayName, 'Pemenang M-02');
+  assert.equal(plan32.matches.length, 31);
+  assert.equal(plan32.matches[0].playerA.participantId, 'p-1');
+  assert.equal(plan32.matches[0].playerB.participantId, 'p-2');
+  assert.equal(plan32.matches[1].playerA.participantId, 'p-3');
+  assert.equal(plan32.matches[1].playerB.participantId, null);
+  assert.equal(plan32.matches[1].playerB.displayName, 'Menunggu Pendaftar Baru');
+  assert.equal(plan32.matches[1].status, 'Upcoming');
 });
 
-test('generateSingleEliminationBracket distributes BYEs cleanly for 5 players and respects explicit seeds', () => {
+test('generateSingleEliminationBracket distributes BYEs cleanly when fillEmptyWithBye is enabled', () => {
   const fivePlayers = [
     makeParticipant(1, { seed: 5 }),
     makeParticipant(2, { seed: 2 }),
@@ -117,7 +127,11 @@ test('generateSingleEliminationBracket distributes BYEs cleanly for 5 players an
     makeParticipant(4, { seed: 3 }),
     makeParticipant(5, { seed: 4 }),
   ];
-  const plan = generateSingleEliminationBracket(fivePlayers, sampleConfig);
+  const plan = generateSingleEliminationBracket(fivePlayers, {
+    ...sampleConfig,
+    targetCapacity: 8,
+    fillEmptyWithBye: true,
+  });
   assert.equal(plan.rounds.length, 3);
   assert.equal(plan.matches.length, 7);
 
@@ -146,8 +160,11 @@ test('swapMatchParticipantSlots swaps players within and across matches cleanly'
     makeParticipant(3),
     makeParticipant(4),
   ];
-  const initial = generateSingleEliminationBracket(fourPlayers, sampleConfig).matches;
-  // M-01: p-1 vs p-4, M-02: p-2 vs p-3
+  const initial = generateSingleEliminationBracket(fourPlayers, {
+    ...sampleConfig,
+    targetCapacity: 8,
+  }).matches;
+  // M-01: p-1 vs p-2, M-02: p-3 vs p-4
   const swappedAcross = swapMatchParticipantSlots(
     initial,
     { matchId: 'M-01', slot: 'B' },
@@ -156,9 +173,9 @@ test('swapMatchParticipantSlots swaps players within and across matches cleanly'
   const m1 = swappedAcross.find((m) => m.id === 'M-01')!;
   const m2 = swappedAcross.find((m) => m.id === 'M-02')!;
   assert.equal(m1.playerA.participantId, 'p-1');
-  assert.equal(m1.playerB.participantId, 'p-2');
-  assert.equal(m2.playerA.participantId, 'p-4');
-  assert.equal(m2.playerB.participantId, 'p-3');
+  assert.equal(m1.playerB.participantId, 'p-3');
+  assert.equal(m2.playerA.participantId, 'p-2');
+  assert.equal(m2.playerB.participantId, 'p-4');
 
   // Swap A <-> B inside same match
   const swappedInside = swapMatchParticipantSlots(
@@ -167,7 +184,7 @@ test('swapMatchParticipantSlots swaps players within and across matches cleanly'
     { matchId: 'M-01', slot: 'B' }
   );
   const m1After = swappedInside.find((m) => m.id === 'M-01')!;
-  assert.equal(m1After.playerA.participantId, 'p-2');
+  assert.equal(m1After.playerA.participantId, 'p-3');
   assert.equal(m1After.playerB.participantId, 'p-1');
 });
 
@@ -178,33 +195,36 @@ test('clearMatchParticipantSlot and assignParticipantToMatchSlot reconcile BYEs 
     makeParticipant(3),
     makeParticipant(4),
   ];
-  const initial = generateSingleEliminationBracket(players, sampleConfig).matches;
+  const initial = generateSingleEliminationBracket(players, {
+    ...sampleConfig,
+    targetCapacity: 8,
+  }).matches;
 
-  // Set M-01 Slot B to BYE -> p-1 advances to M-03 Slot A
+  // Set M-01 Slot B to BYE -> p-1 advances to M-05 (Semi Final) Slot A
   const withBye = clearMatchParticipantSlot(
     initial,
     { matchId: 'M-01', slot: 'B' },
     'bye'
   );
   const m1Bye = withBye.find((m) => m.id === 'M-01')!;
-  const m3Bye = withBye.find((m) => m.id === 'M-03')!;
+  const m5Bye = withBye.find((m) => m.id === 'M-05')!;
   assert.equal(m1Bye.status, 'Bye');
   assert.equal(m1Bye.winnerId, 'p-1');
-  assert.equal(m3Bye.playerA.participantId, 'p-1');
+  assert.equal(m5Bye.playerA.participantId, 'p-1');
 
-  // Now assign p-4 back into M-01 Slot B -> M-01 returns to Upcoming & M-03 Slot A rolls back to Pemenang M-01
+  // Now assign p-2 back into M-01 Slot B -> M-01 returns to Upcoming & M-05 Slot A rolls back to Pemenang M-01
   const restored = assignParticipantToMatchSlot(
     withBye,
     { matchId: 'M-01', slot: 'B' },
-    players[3]
+    players[1]
   );
   const m1Restored = restored.find((m) => m.id === 'M-01')!;
-  const m3Restored = restored.find((m) => m.id === 'M-03')!;
+  const m5Restored = restored.find((m) => m.id === 'M-05')!;
   assert.equal(m1Restored.status, 'Upcoming');
   assert.equal(m1Restored.winnerId, null);
-  assert.equal(m1Restored.playerB.participantId, 'p-4');
-  assert.equal(m3Restored.playerA.participantId, null);
-  assert.equal(m3Restored.playerA.displayName, 'Pemenang M-01');
+  assert.equal(m1Restored.playerB.participantId, 'p-2');
+  assert.equal(m5Restored.playerA.participantId, null);
+  assert.equal(m5Restored.playerA.displayName, 'Pemenang M-01');
 });
 
 test('updateMatchPairingSlots prevents duplicate placement in the same round and clearAllBracketMatchSlots resets all slots', () => {
@@ -214,18 +234,21 @@ test('updateMatchPairingSlots prevents duplicate placement in the same round and
     makeParticipant(3),
     makeParticipant(4),
   ];
-  const initial = generateSingleEliminationBracket(players, sampleConfig).matches;
+  const initial = generateSingleEliminationBracket(players, {
+    ...sampleConfig,
+    targetCapacity: 8,
+  }).matches;
 
-  // Assign p-2 (currently in M-02 Slot A) into M-01 Slot B -> M-02 Slot A must vacate cleanly
+  // Assign p-3 (currently in M-02 Slot A) into M-01 Slot B -> M-02 Slot A must vacate cleanly
   const edited = updateMatchPairingSlots(
     initial,
     'M-01',
     { mode: 'participant', participant: players[0] },
-    { mode: 'participant', participant: players[1] }
+    { mode: 'participant', participant: players[2] }
   );
   const m1 = edited.find((m) => m.id === 'M-01')!;
   const m2 = edited.find((m) => m.id === 'M-02')!;
-  assert.equal(m1.playerB.participantId, 'p-2');
+  assert.equal(m1.playerB.participantId, 'p-3');
   assert.equal(m2.playerA.participantId, null);
 
   const cleared = clearAllBracketMatchSlots(edited);
@@ -243,10 +266,18 @@ test('confirmMatchResultInBracket validates draws, confirms scores/penalties, ad
     makeParticipant(2),
     makeParticipant(3),
     makeParticipant(4),
+    makeParticipant(5),
+    makeParticipant(6),
+    makeParticipant(7),
+    makeParticipant(8),
   ];
-  const initial = generateSingleEliminationBracket(players, sampleConfig).matches;
-  // M-01: p-1 vs p-4 -> M-03 Slot A
-  // M-02: p-2 vs p-3 -> M-03 Slot B
+  const initial = generateSingleEliminationBracket(players, {
+    ...sampleConfig,
+    targetCapacity: 8,
+  }).matches;
+  // M-01: p-1 vs p-2 -> M-05 Slot A
+  // M-02: p-3 vs p-4 -> M-05 Slot B
+  // M-05 -> M-07 (Grand Final) Slot A
 
   const tiedWithoutPen = confirmMatchResultInBracket(initial, {
     matchId: 'M-01',
@@ -264,7 +295,7 @@ test('confirmMatchResultInBracket validates draws, confirms scores/penalties, ad
   });
   assert.equal(penTie.ok, false);
 
-  // Confirm M-01 via penalty shootout (p-4 wins 4-5 PEN)
+  // Confirm M-01 via penalty shootout (p-2 wins 4-5 PEN)
   const afterM1 = confirmMatchResultInBracket(initial, {
     matchId: 'M-01',
     scoreA: 1,
@@ -273,20 +304,20 @@ test('confirmMatchResultInBracket validates draws, confirms scores/penalties, ad
     penaltyB: 5,
   });
   assert.equal(afterM1.ok, true);
-  assert.equal(afterM1.winnerId, 'p-4');
+  assert.equal(afterM1.winnerId, 'p-2');
   assert.equal(afterM1.loserId, 'p-1');
   assert.equal(afterM1.eliminatedParticipantIds.has('p-1'), true);
-  assert.equal(afterM1.eliminatedParticipantIds.has('p-4'), false);
+  assert.equal(afterM1.eliminatedParticipantIds.has('p-2'), false);
   assert.equal(afterM1.championId, null);
 
   const m1 = afterM1.matches.find((m) => m.id === 'M-01')!;
-  const m3AfterM1 = afterM1.matches.find((m) => m.id === 'M-03')!;
+  const m5AfterM1 = afterM1.matches.find((m) => m.id === 'M-05')!;
   assert.equal(m1.status, 'Completed');
   assert.equal(m1.penaltyA, 4);
   assert.equal(m1.penaltyB, 5);
-  assert.equal(m3AfterM1.playerA.participantId, 'p-4');
+  assert.equal(m5AfterM1.playerA.participantId, 'p-2');
 
-  // Confirm M-02 via Walkover (p-2 wins WO)
+  // Confirm M-02 via Walkover (p-3 wins WO)
   const afterM2 = confirmMatchResultInBracket(afterM1.matches, {
     matchId: 'M-02',
     scoreA: 0,
@@ -296,55 +327,58 @@ test('confirmMatchResultInBracket validates draws, confirms scores/penalties, ad
     notes: 'Lawan tidak hadir 5 menit',
   });
   assert.equal(afterM2.ok, true);
-  assert.equal(afterM2.winnerId, 'p-2');
-  assert.equal(afterM2.eliminatedParticipantIds.has('p-3'), true);
+  assert.equal(afterM2.winnerId, 'p-3');
+  assert.equal(afterM2.eliminatedParticipantIds.has('p-4'), true);
   const m2 = afterM2.matches.find((m) => m.id === 'M-02')!;
-  const m3Ready = afterM2.matches.find((m) => m.id === 'M-03')!;
+  const m5Ready = afterM2.matches.find((m) => m.id === 'M-05')!;
   assert.equal(m2.isWalkover, true);
   assert.equal(m2.scoreA, 3);
   assert.equal(m2.scoreB, 0);
-  assert.equal(m3Ready.playerA.participantId, 'p-4');
-  assert.equal(m3Ready.playerB.participantId, 'p-2');
+  assert.equal(m5Ready.playerA.participantId, 'p-2');
+  assert.equal(m5Ready.playerB.participantId, 'p-3');
 
-  // Confirm Grand Final (p-2 wins 2-0 -> Champion)
-  const afterFinal = confirmMatchResultInBracket(afterM2.matches, {
-    matchId: 'M-03',
+  // Confirm Semi Final M-05 (p-3 wins 2-0 -> advances to Grand Final M-07)
+  const afterSemi = confirmMatchResultInBracket(afterM2.matches, {
+    matchId: 'M-05',
     scoreA: 0,
     scoreB: 2,
   });
-  assert.equal(afterFinal.ok, true);
-  assert.equal(afterFinal.championId, 'p-2');
-  assert.equal(afterFinal.eliminatedParticipantIds.has('p-4'), true);
-  assert.equal(afterFinal.eliminatedParticipantIds.has('p-2'), false);
+  assert.equal(afterSemi.ok, true);
+  assert.equal(afterSemi.championId, null);
+  assert.equal(afterSemi.eliminatedParticipantIds.has('p-2'), true);
+  assert.equal(
+    afterSemi.matches.find((m) => m.id === 'M-07')!.playerA.participantId,
+    'p-3'
+  );
 
-  // Correct M-01 result so p-1 wins instead of p-4 -> cascades reset of M-03, updates eliminated & clears champion
-  const correctedM1 = confirmMatchResultInBracket(afterFinal.matches, {
+  // Correct M-01 result so p-1 wins instead of p-2 -> cascades reset of M-05, updates eliminated
+  const correctedM1 = confirmMatchResultInBracket(afterSemi.matches, {
     matchId: 'M-01',
     scoreA: 3,
     scoreB: 1,
   });
   assert.equal(correctedM1.ok, true);
   assert.equal(correctedM1.championId, null);
-  assert.equal(correctedM1.revertedMatchIds.includes('M-03'), true);
+  assert.equal(correctedM1.revertedMatchIds.includes('M-05'), true);
   assert.equal(correctedM1.eliminatedParticipantIds.has('p-1'), false);
-  assert.equal(correctedM1.eliminatedParticipantIds.has('p-4'), true);
+  assert.equal(correctedM1.eliminatedParticipantIds.has('p-2'), true);
 
-  const m3Reset = correctedM1.matches.find((m) => m.id === 'M-03')!;
-  assert.equal(m3Reset.status, 'Upcoming');
-  assert.equal(m3Reset.winnerId, null);
-  assert.equal(m3Reset.playerA.participantId, 'p-1');
-  assert.equal(m3Reset.playerB.participantId, 'p-2');
+  const m5Reset = correctedM1.matches.find((m) => m.id === 'M-05')!;
+  assert.equal(m5Reset.status, 'Upcoming');
+  assert.equal(m5Reset.winnerId, null);
+  assert.equal(m5Reset.playerA.participantId, 'p-1');
+  assert.equal(m5Reset.playerB.participantId, 'p-3');
 
-  // Revert M-02 result -> rolls back M-03 Slot B to Pemenang M-02 and un-eliminates p-3
+  // Revert M-02 result -> rolls back M-05 Slot B to Pemenang M-02 and un-eliminates p-4
   const revertedM2 = revertMatchResultInBracket(correctedM1.matches, 'M-02');
   assert.equal(revertedM2.ok, true);
   const m2AfterRevert = revertedM2.matches.find((m) => m.id === 'M-02')!;
-  const m3AfterRevert = revertedM2.matches.find((m) => m.id === 'M-03')!;
+  const m5AfterRevert = revertedM2.matches.find((m) => m.id === 'M-05')!;
   assert.equal(m2AfterRevert.status, 'Upcoming');
   assert.equal(m2AfterRevert.winnerId, null);
-  assert.equal(m3AfterRevert.playerB.participantId, null);
-  assert.equal(m3AfterRevert.playerB.displayName, 'Pemenang M-02');
-  assert.equal(revertedM2.eliminatedParticipantIds.has('p-3'), false);
+  assert.equal(m5AfterRevert.playerB.participantId, null);
+  assert.equal(m5AfterRevert.playerB.displayName, 'Pemenang M-02');
+  assert.equal(revertedM2.eliminatedParticipantIds.has('p-4'), false);
 });
 
 

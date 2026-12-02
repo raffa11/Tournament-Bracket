@@ -5,9 +5,24 @@ import type {
   ValidationResult,
 } from '../types/tournament';
 
+export const BRACKET_SIZE_PRESETS = [8, 16, 32] as const;
+export type BracketCapacityPreset = (typeof BRACKET_SIZE_PRESETS)[number];
+
+/**
+ * Normalizes tournament capacity into one of the 3 standard knockout bracket sizes:
+ * 8, 16, or 32 participants.
+ */
+export function normalizeBracketPreset(
+  maxParticipants?: number
+): BracketCapacityPreset {
+  if (!maxParticipants || maxParticipants <= 8) return 8;
+  if (maxParticipants <= 16) return 16;
+  return 32;
+}
+
 /**
  * Computes single-elimination bracket capacity, round structure, and BYE count
- * for any participant count (supports 6, 10, 12, 13, 20, 24, 32, etc.).
+ * for any participant count (supports 8, 16, 32 presets and any power-of-2 size).
  */
 export function computeBracketStructure(participantCount: number): {
   capacity: number;

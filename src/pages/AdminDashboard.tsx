@@ -40,9 +40,11 @@ import type {
 } from '../types/tournament';
 import type { MatchResultConfirmationInput } from '../utils/bracket';
 import {
+  BRACKET_SIZE_PRESETS,
   filterParticipants,
   formatCountdown,
   formatIdr,
+  type BracketCapacityPreset,
 } from '../utils/tournament';
 
 interface AdminDashboardProps {
@@ -66,6 +68,10 @@ interface AdminDashboardProps {
     id: string
   ) => Promise<AdminMutationResult> | AdminMutationResult;
   onRegenerateBracket?: (
+    force?: boolean
+  ) => Promise<AdminMutationResult> | AdminMutationResult;
+  onChangeBracketSize?: (
+    nextSize: BracketCapacityPreset,
     force?: boolean
   ) => Promise<AdminMutationResult> | AdminMutationResult;
   onCommitEditedBracket: (params: {
@@ -117,6 +123,7 @@ export function AdminDashboard({
   onUpdateParticipant,
   onDeleteParticipant,
   onRegenerateBracket,
+  onChangeBracketSize,
   onCommitEditedBracket,
   onConfirmMatchResult,
   onRevertMatchResult,
@@ -872,8 +879,10 @@ export function AdminDashboard({
               participants={participants}
               matches={matches}
               logs={logs}
+              maxParticipants={config.maxParticipants}
               onCommitEditedBracket={onCommitEditedBracket}
               onRegenerateBracket={onRegenerateBracket}
+              onChangeBracketSize={onChangeBracketSize}
               onOpenAddParticipant={() =>
                 setModalState({
                   mode: 'create',
@@ -1018,7 +1027,7 @@ export function AdminDashboard({
                     }
                     className="mt-2 w-full rounded-lg border border-[#DDD9CE] bg-[#F7F6F1] px-3.5 py-2.5 text-sm text-[#0F1115] focus:border-[#0F1115] focus:bg-white focus:outline-none"
                   >
-                    {[6, 10, 12, 13, 16, 20, 24, 32].map((cap) => (
+                    {BRACKET_SIZE_PRESETS.map((cap) => (
                       <option key={cap} value={cap}>
                         {cap} Peserta
                       </option>

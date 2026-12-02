@@ -118,13 +118,20 @@ export function selectSpotlightMatch(matches: BracketMatch[]): BracketMatch | nu
   );
   if (readyUpcoming) return readyUpcoming;
 
+  const partialUpcoming = matches.find(
+    (m) =>
+      m.status === 'Upcoming' &&
+      (Boolean(m.playerA.participantId) || Boolean(m.playerB.participantId))
+  );
+  if (partialUpcoming) return partialUpcoming;
+
   const latestCompleted = matches
     .filter((m) => m.status === 'Completed')
     .slice()
     .sort((a, b) => b.roundIndex - a.roundIndex || b.matchNumber - a.matchNumber)[0];
   if (latestCompleted) return latestCompleted;
 
-  return matches[0] ?? null;
+  return null;
 }
 
 export interface ChampionSummary {

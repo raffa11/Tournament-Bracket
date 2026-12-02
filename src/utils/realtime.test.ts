@@ -133,6 +133,17 @@ test('selectSpotlightMatch prioritizes Live > AwaitingResult > Preparation > Wai
   assert.equal(selectSpotlightMatch([mUpcoming, mWait, mDone])?.id, 'm-w');
   assert.equal(selectSpotlightMatch([mDone, mUpcoming])?.id, 'm-u');
   assert.equal(selectSpotlightMatch([mDone])?.id, 'm-d');
+  assert.equal(
+    selectSpotlightMatch([
+      makeMatch({
+        id: 'm-empty',
+        status: 'Upcoming',
+        playerA: { participantId: null, displayName: 'Menunggu Pendaftar Baru', efootballUsername: 'Slot Terbuka' },
+        playerB: { participantId: null, displayName: 'Menunggu Pendaftar Baru', efootballUsername: 'Slot Terbuka' },
+      }),
+    ]),
+    null
+  );
   assert.equal(selectSpotlightMatch([]), null);
 });
 

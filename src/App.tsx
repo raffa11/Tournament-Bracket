@@ -59,8 +59,10 @@ import {
 } from './utils/realtime';
 import {
   generateRegistrationId,
+  normalizeBracketPreset,
   normalizeWhatsappNumber,
   validateRegistrationInput,
+  type BracketCapacityPreset,
 } from './utils/tournament';
 
 const UUID_REGEX =
@@ -117,14 +119,29 @@ function TournamentShell() {
 
     if (adminParticipants) {
       setParticipants(adminParticipants);
-      const hasConfirmed = adminParticipants.some((p) => p.status === 'Confirmed');
-      if (dbMatches && dbMatches.length === 0 && hasConfirmed) {
+      const expectedPreset = normalizeBracketPreset(config.maxParticipants);
+      const expectedMatchCount = expectedPreset - 1;
+      const hasStarted = (dbMatches || []).some(
+        (m) =>
+          m.status === 'Live' ||
+          m.status === 'AwaitingResult' ||
+          m.status === 'Completed' ||
+          m.status === 'Waiting' ||
+          m.status === 'Preparation'
+      );
+
+      if (
+        dbMatches &&
+        !hasStarted &&
+        dbMatches.length !== expectedMatchCount
+      ) {
         const syncRes = await syncTournamentBracketInSupabase({
           tournamentId: config.id,
           participants: adminParticipants,
           config: {
             tournamentStartAt: config.tournamentStartAt,
             timezone: config.timezone,
+            maxParticipants: expectedPreset,
           },
           adminProfile: profile,
         });
@@ -145,7 +162,14 @@ function TournamentShell() {
     if (adminLogs) {
       setLogs(adminLogs);
     }
-  }, [accessStatus, config.id, config.timezone, config.tournamentStartAt, profile]);
+  }, [
+    accessStatus,
+    config.id,
+    config.maxParticipants,
+    config.timezone,
+    config.tournamentStartAt,
+    profile,
+  ]);
 
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const environmentRef = useRef<AppEnvironment>(environment);
@@ -198,9 +222,38 @@ function TournamentShell() {
     return () => clearInterval(interval);
   }, [hasRunningTimer]);
 
+  const effectiveMatches = useMemo(() => {
+    const expectedPreset = normalizeBracketPreset(config.maxParticipants);
+    const expectedMatchCount = expectedPreset - 1;
+    const hasStarted = matches.some(
+      (m) =>
+        m.status === 'Live' ||
+        m.status === 'AwaitingResult' ||
+        m.status === 'Completed' ||
+        m.status === 'Waiting' ||
+        m.status === 'Preparation'
+    );
+
+    if (!hasStarted && matches.length !== expectedMatchCount) {
+      return generateSingleEliminationBracket(participants, {
+        tournamentStartAt: config.tournamentStartAt,
+        timezone: config.timezone,
+        maxParticipants: expectedPreset,
+      }).matches;
+    }
+
+    return matches;
+  }, [
+    config.maxParticipants,
+    config.timezone,
+    config.tournamentStartAt,
+    matches,
+    participants,
+  ]);
+
   const syncedMatches = useMemo(
     () =>
-      matches.map((m) => {
+      effectiveMatches.map((m) => {
         const computedRemaining = computeServerSyncedRemainingSeconds(m, nowMs);
         if (computedRemaining === m.remainingSeconds) return m;
         return {
@@ -208,7 +261,7 @@ function TournamentShell() {
           remainingSeconds: computedRemaining,
         };
       }),
-    [matches, nowMs]
+    [effectiveMatches, nowMs]
   );
 
   const syncHistory = useCallback((nextEnv: AppEnvironment, nextPage: PublicPage) => {
@@ -312,7 +365,11 @@ function TournamentShell() {
   };
 
   const syncLocalBracket = useCallback(
-    (nextParticipants: Participant[], forceRegenerate = false): AdminMutationResult => {
+    (
+      nextParticipants: Participant[],
+      forceRegenerate = false,
+      overrideCapacity?: number
+    ): AdminMutationResult => {
       const hasStarted = matches.some(
         (m) =>
           m.status === 'Live' ||
@@ -326,9 +383,13 @@ function TournamentShell() {
             'Sebagian pertandingan sudah berlangsung atau selesai, sehingga bracket tidak ditimpa otomatis.',
         };
       }
+      const targetCapacity = normalizeBracketPreset(
+        overrideCapacity ?? config.maxParticipants
+      );
       const plan = generateSingleEliminationBracket(nextParticipants, {
         tournamentStartAt: config.tournamentStartAt,
         timezone: config.timezone,
+        maxParticipants: targetCapacity,
       });
       setMatches(plan.matches);
       setConfig((prev) => ({ ...prev, championId: null }));
@@ -343,21 +404,22 @@ function TournamentShell() {
           actor: 'Panel Admin',
           category: 'Bracket',
           action:
-            plan.matches.length > 0
-              ? `Bracket otomatis disinkronkan (${plan.matches.length} pertandingan) untuk ${confirmedTotal} peserta terkonfirmasi.`
-              : 'Bracket dikosongkan karena belum ada peserta berstatus Confirmed.',
+            confirmedTotal > 0
+              ? `Struktur bracket ${targetCapacity} peserta (${plan.matches.length} pertandingan) disinkronkan untuk ${confirmedTotal} peserta terkonfirmasi.`
+              : `Struktur awal bracket ${targetCapacity} peserta (${plan.matches.length} pertandingan) dibuat dan siap diisi pendaftar.`,
         },
         ...prev,
       ]);
       return { ok: true };
     },
-    [config.timezone, config.tournamentStartAt, matches]
+    [config.maxParticipants, config.timezone, config.tournamentStartAt, matches]
   );
 
   const syncRemoteBracket = useCallback(
     async (
       fallbackParticipants: Participant[],
-      forceRegenerate = false
+      forceRegenerate = false,
+      overrideCapacity?: number
     ): Promise<{
       ok: boolean;
       skippedBecauseStarted?: boolean;
@@ -369,12 +431,16 @@ function TournamentShell() {
         setParticipants(latest.participants);
       }
 
+      const targetCapacity = normalizeBracketPreset(
+        overrideCapacity ?? config.maxParticipants
+      );
       const syncRes = await syncTournamentBracketInSupabase({
         tournamentId: config.id,
         participants: rosterToUse,
         config: {
           tournamentStartAt: config.tournamentStartAt,
           timezone: config.timezone,
+          maxParticipants: targetCapacity,
         },
         adminProfile: profile,
         forceRegenerate,
@@ -400,7 +466,13 @@ function TournamentShell() {
         skippedBecauseStarted: syncRes.skippedBecauseStarted,
       };
     },
-    [config.id, config.timezone, config.tournamentStartAt, profile]
+    [
+      config.id,
+      config.maxParticipants,
+      config.timezone,
+      config.tournamentStartAt,
+      profile,
+    ]
   );
 
   const handleRegenerateBracket = async (
@@ -726,15 +798,72 @@ function TournamentShell() {
   const handleUpdateConfig = async (
     updated: TournamentConfig
   ): Promise<AdminMutationResult> => {
+    const normalizedUpdated: TournamentConfig = {
+      ...updated,
+      maxParticipants: normalizeBracketPreset(updated.maxParticipants),
+    };
+    const sizeChanged = normalizedUpdated.maxParticipants !== config.maxParticipants;
+
     if (isSupabaseConfigured) {
       const res = await saveTournamentSettingsToSupabase({
-        config: updated,
+        config: normalizedUpdated,
         adminProfile: profile,
       });
       if (!res.ok) return res;
+      setConfig(normalizedUpdated);
+      if (sizeChanged) {
+        await syncRemoteBracket(participants, false, normalizedUpdated.maxParticipants);
+      }
+      return { ok: true };
     }
-    setConfig(updated);
+
+    setConfig(normalizedUpdated);
+    if (sizeChanged) {
+      syncLocalBracket(participants, false, normalizedUpdated.maxParticipants);
+    }
     return { ok: true };
+  };
+
+  const handleChangeBracketSize = async (
+    nextSize: BracketCapacityPreset,
+    force = false
+  ): Promise<AdminMutationResult> => {
+    const hasStarted = matches.some(
+      (m) =>
+        m.status === 'Live' ||
+        m.status === 'AwaitingResult' ||
+        m.status === 'Completed'
+    );
+    if (hasStarted && !force) {
+      return {
+        ok: false,
+        error:
+          'Sebagian pertandingan sudah berlangsung atau selesai. Gunakan Reset Bracket jika ingin mengubah kapasitas bagan.',
+      };
+    }
+
+    const updatedConfig: TournamentConfig = {
+      ...config,
+      maxParticipants: nextSize,
+      championId: null,
+    };
+
+    if (isSupabaseConfigured) {
+      const settingsRes = await saveTournamentSettingsToSupabase({
+        config: updatedConfig,
+        adminProfile: profile,
+      });
+      if (!settingsRes.ok) return settingsRes;
+      setConfig(updatedConfig);
+      const syncRes = await syncRemoteBracket(participants, force, nextSize);
+      if (!syncRes.ok) {
+        return { ok: false, error: syncRes.error };
+      }
+      return { ok: true };
+    }
+
+    setConfig(updatedConfig);
+    return syncLocalBracket(participants, force, nextSize);
   };
 
   const handleUpdateParticipantStatus = async (
@@ -973,6 +1102,7 @@ function TournamentShell() {
           onUpdateParticipant={handleUpdateParticipant}
           onDeleteParticipant={handleDeleteParticipant}
           onRegenerateBracket={handleRegenerateBracket}
+          onChangeBracketSize={handleChangeBracketSize}
           onCommitEditedBracket={handleCommitEditedBracket}
           onConfirmMatchResult={handleConfirmMatchResult}
           onRevertMatchResult={handleRevertMatchResult}

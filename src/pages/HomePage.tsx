@@ -6,7 +6,7 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { LiveMatchCard } from '../components/LiveMatchCard';
 import {
   DAYLIGHT_STADIUM_IMAGE,
@@ -43,6 +43,7 @@ export function HomePage({
   onNavigate,
 }: HomePageProps) {
   const carouselRef = useRef<HTMLDivElement | null>(null);
+  const [activeFeaturedIndex, setActiveFeaturedIndex] = useState(0);
   const confirmedCount = participants.filter((p) => p.status === 'Confirmed').length;
   const pendingCount = participants.filter((p) => p.status === 'Pending').length;
   const liveMatch = selectSpotlightMatch(matches);
@@ -57,7 +58,14 @@ export function HomePage({
   ).length;
 
   const spotlightFixtures = matches
-    .filter((m) => m.status !== 'Bye')
+    .filter(
+      (m) =>
+        m.status !== 'Bye' &&
+        (Boolean(m.playerA.participantId) ||
+          Boolean(m.playerB.participantId) ||
+          m.status === 'Live' ||
+          m.status === 'Completed')
+    )
     .slice()
     .sort((a, b) => {
       const rank = (s: BracketMatch['status']) => {
@@ -83,6 +91,9 @@ export function HomePage({
     liveMatch?.status === 'AwaitingResult';
 
   const scrollFeaturedCards = (direction: 'prev' | 'next') => {
+    setActiveFeaturedIndex((prev) =>
+      direction === 'next' ? (prev + 1) % 4 : (prev + 3) % 4
+    );
     if (!carouselRef.current) return;
     const step = Math.max(280, Math.round(carouselRef.current.clientWidth * 0.7));
     carouselRef.current.scrollBy({
@@ -199,25 +210,25 @@ export function HomePage({
               </div>
 
               {/* Inline Divider Stats inside Dark Arena */}
-              <div className="grid max-w-lg grid-cols-3 divide-x divide-white/15 border-t border-white/15 pt-6">
-                <div className="pr-4">
-                  <p className="font-mono-tabular text-2xl font-extrabold text-[#C4F135] sm:text-3xl">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-4 border-t border-white/15 pt-6 sm:gap-x-8">
+                <div>
+                  <p className="font-mono-tabular whitespace-nowrap text-xl font-extrabold text-[#C4F135] sm:text-2xl">
                     {confirmedCount}/{config.maxParticipants}
                   </p>
                   <p className="mt-0.5 text-xs font-medium text-white/70">
                     Peserta Masuk
                   </p>
                 </div>
-                <div className="px-4">
-                  <p className="font-mono-tabular text-2xl font-extrabold text-white sm:text-3xl">
+                <div className="border-l border-white/15 pl-6 sm:pl-8">
+                  <p className="font-mono-tabular whitespace-nowrap text-xl font-extrabold text-white sm:text-2xl">
                     {matches.length}
                   </p>
                   <p className="mt-0.5 text-xs font-medium text-white/70">
                     Total Laga
                   </p>
                 </div>
-                <div className="pl-4">
-                  <p className="font-mono-tabular text-2xl font-extrabold text-white sm:text-3xl">
+                <div className="border-l border-white/15 pl-6 sm:pl-8">
+                  <p className="font-mono-tabular whitespace-nowrap text-xl font-extrabold text-white sm:text-2xl">
                     {formatIdr(config.entryFeeIdr)}
                   </p>
                   <p className="mt-0.5 text-xs font-medium text-white/70">
@@ -431,7 +442,7 @@ export function HomePage({
         </section>
       )}
 
-      {/* Section 2: Featured Matchday Visual Cards (Terinspirasi langsung dari 4 kartu sorotan tengah) */}
+      {/* Section 2: Featured Matchday Visual Cards (4 Kartu Sorotan) */}
       <section className="mx-auto mt-12 max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col items-center text-center">
           <p className="text-xs font-bold tracking-widest text-[#15803D]">
@@ -464,43 +475,54 @@ export function HomePage({
           ref={carouselRef}
           className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 lg:grid lg:grid-cols-4 lg:overflow-visible lg:pb-0"
         >
-          {featuredCards.map((card) => (
-            <button
-              key={card.id}
-              type="button"
-              onClick={() => onNavigate(card.target)}
-              className="group relative flex aspect-[4/5] w-64 shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl bg-[#0B0D0F] p-5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0D0F] sm:w-72 lg:w-auto"
-            >
-              <img
-                src={card.image}
-                alt={card.alt}
-                referrerPolicy="no-referrer"
-                className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
-              />
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-b from-[#0B0D0F]/85 via-[#0B0D0F]/20 to-[#0B0D0F]/90"
-              />
+          {featuredCards.map((card, idx) => {
+            const isHighlighted = idx === activeFeaturedIndex;
+            return (
+              <button
+                key={card.id}
+                type="button"
+                onClick={() => onNavigate(card.target)}
+                className={`group relative flex aspect-[4/5] w-64 shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl bg-[#0B0D0F] p-5 text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0D0F] sm:w-72 lg:w-auto ${
+                  isHighlighted ? 'ring-2 ring-[#C4F135] ring-offset-2 ring-offset-[#F4F5F2]' : ''
+                }`}
+              >
+                <img
+                  src={card.image}
+                  alt={card.alt}
+                  referrerPolicy="no-referrer"
+                  className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-gradient-to-b from-[#0B0D0F]/85 via-[#0B0D0F]/20 to-[#0B0D0F]/90"
+                />
 
-              <div className="relative z-10 flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="font-display text-lg font-bold text-white">
-                    {card.title}
-                  </h3>
-                  <p className="mt-0.5 text-xs text-white/75">{card.subtitle}</p>
+                <div className="relative z-10 flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="font-display text-lg font-bold text-white">
+                      {card.title}
+                    </h3>
+                    <p className="mt-0.5 text-xs text-white/75">{card.subtitle}</p>
+                  </div>
+                  <span
+                    className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
+                      isHighlighted
+                        ? 'bg-[#C4F135] text-[#0B0D0F]'
+                        : 'bg-white text-[#0B0D0F] group-hover:bg-[#C4F135]'
+                    }`}
+                  >
+                    <ArrowRight className="h-4 w-4" />
+                  </span>
                 </div>
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#0B0D0F] transition-colors group-hover:bg-[#C4F135]">
-                  <ArrowRight className="h-4 w-4" />
-                </span>
-              </div>
 
-              <div className="relative z-10 border-t border-white/15 pt-3">
-                <p className="font-mono-tabular text-xs font-semibold text-[#C4F135]">
-                  {card.meta}
-                </p>
-              </div>
-            </button>
-          ))}
+                <div className="relative z-10 border-t border-white/15 pt-3">
+                  <p className="font-mono-tabular text-xs font-semibold text-[#C4F135]">
+                    {card.meta}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
         </div>
       </section>
 

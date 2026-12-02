@@ -4,7 +4,7 @@ import type {
   Participant,
   TournamentConfig,
 } from '../types/tournament';
-import { computeBracketStructure } from './tournament';
+import { computeBracketStructure, normalizeBracketPreset } from './tournament';
 
 export interface GeneratedRoundPlan {
   roundIndex: number;
@@ -807,50 +807,30 @@ export function revertMatchResultInBracket(
 }
 
 /**
- * Generates a complete single-elimination bracket from confirmed participants.
- * - 0 confirmed: empty bracket
- * - 1 confirmed: opens Final match with Player A assigned and Player B open ("Menunggu Pendaftar Baru", never a bot)
- * - 2+ confirmed: full seeded knockout tree with automatic BYE distribution & Round 2 advancement
- * - Match schedules are left empty (`scheduledAtIso: null`) so admin sets times manually later.
+ * Generates a complete single-elimination bracket pre-built to the tournament's
+ * configured capacity preset (8, 16, or 32 participants).
+ * - Always builds the full round structure (e.g. 16 Besar -> Perempat Final -> Semi Final -> Grand Final)
+ *   so 1 or 2 early participants enter the opening round instead of jumping to "Grand Final".
+ * - Confirmed participants fill Round 0 slots sequentially pair-by-pair (M-01 A/B, M-02 A/B, ...);
+ *   unfilled slots remain open ("Menunggu Pendaftar Baru") with no bots or premature BYEs.
+ * - Optional `fillEmptyWithBye: true` distributes standard BYEs when closing an incomplete bracket.
  */
 export function generateSingleEliminationBracket(
   participants: Participant[],
-  _config?: Partial<Pick<TournamentConfig, 'tournamentStartAt' | 'timezone'>>
+  config?: Partial<
+    Pick<TournamentConfig, 'tournamentStartAt' | 'timezone' | 'maxParticipants'>
+  > & {
+    targetCapacity?: number;
+    fillEmptyWithBye?: boolean;
+  }
 ): GeneratedBracketPlan {
   const confirmed = sortConfirmedParticipants(participants);
-  if (confirmed.length === 0) {
-    return { rounds: [], matches: [] };
-  }
-
-  if (confirmed.length === 1) {
-    const p1 = confirmed[0];
-    return {
-      rounds: [{ roundIndex: 0, roundName: 'Grand Final', matchCount: 1 }],
-      matches: [
-        {
-          id: 'M-01',
-          matchCode: 'M-01',
-          matchNumber: 1,
-          roundIndex: 0,
-          roundName: 'Grand Final',
-          slotIndex: 0,
-          playerA: toPlayerSlot(p1, 1),
-          playerB: createWaitingOpponentSlot('Menunggu Pendaftar Baru'),
-          scoreA: null,
-          scoreB: null,
-          winnerId: null,
-          status: 'Upcoming',
-          scheduledTime: '',
-          scheduledAtIso: null,
-          nextMatchId: null,
-          nextMatchSlot: null,
-        },
-      ],
-    };
-  }
-
-  const { capacity, totalRounds, roundNames } = computeBracketStructure(confirmed.length);
-  const seedOrder = buildSeedOrder(capacity);
+  const presetCapacity = normalizeBracketPreset(
+    config?.targetCapacity ?? config?.maxParticipants ?? 16
+  );
+  const effectiveTarget = Math.max(presetCapacity, confirmed.length);
+  const { capacity, totalRounds, roundNames } =
+    computeBracketStructure(effectiveTarget);
 
   const rounds: GeneratedRoundPlan[] = [];
   const matchesByRound: GeneratedBracketPlan['matches'][] = [];
@@ -873,8 +853,8 @@ export function generateSingleEliminationBracket(
         roundIndex: r,
         roundName,
         slotIndex: s,
-        playerA: createWaitingOpponentSlot('Menunggu Pemenang'),
-        playerB: createWaitingOpponentSlot('Menunggu Pemenang'),
+        playerA: createWaitingOpponentSlot('Menunggu Pendaftar Baru'),
+        playerB: createWaitingOpponentSlot('Menunggu Pendaftar Baru'),
         scoreA: null,
         scoreB: null,
         winnerId: null,
@@ -908,42 +888,65 @@ export function generateSingleEliminationBracket(
     }
   }
 
-  // Seed Round 0 matches and auto-advance BYEs into Round 1
   const roundZero = matchesByRound[0];
-  for (let s = 0; s < roundZero.length; s++) {
-    const m = roundZero[s];
-    const seedNumA = seedOrder[s * 2];
-    const seedNumB = seedOrder[s * 2 + 1];
-    const pA = seedNumA <= confirmed.length ? confirmed[seedNumA - 1] : null;
-    const pB = seedNumB <= confirmed.length ? confirmed[seedNumB - 1] : null;
+  const hasExplicitSeeds = confirmed.some((p) => p.seed !== undefined && p.seed !== null);
+  const useSeededByeMode =
+    Boolean(config?.fillEmptyWithBye && confirmed.length >= 2) ||
+    (confirmed.length >= capacity && hasExplicitSeeds);
 
-    m.playerA = pA ? toPlayerSlot(pA, seedNumA) : createByeSlot();
-    m.playerB = pB ? toPlayerSlot(pB, seedNumB) : createByeSlot();
+  if (useSeededByeMode) {
+    const seedOrder = buildSeedOrder(capacity);
+    for (let s = 0; s < roundZero.length; s++) {
+      const m = roundZero[s];
+      const seedNumA = seedOrder[s * 2];
+      const seedNumB = seedOrder[s * 2 + 1];
+      const pA = seedNumA <= confirmed.length ? confirmed[seedNumA - 1] : null;
+      const pB = seedNumB <= confirmed.length ? confirmed[seedNumB - 1] : null;
 
-    if (pA && !pB) {
-      m.status = 'Bye';
-      m.winnerId = pA.id;
-      if (m.nextMatchId && totalRounds > 1) {
-        const nextMatch = matchesByRound[1][Math.floor(s / 2)];
-        const advancedSlot = toPlayerSlot(pA, seedNumA);
-        if (m.nextMatchSlot === 'A') {
-          nextMatch.playerA = advancedSlot;
-        } else {
-          nextMatch.playerB = advancedSlot;
+      m.playerA = pA ? toPlayerSlot(pA, seedNumA) : createByeSlot();
+      m.playerB = pB ? toPlayerSlot(pB, seedNumB) : createByeSlot();
+
+      if (pA && !pB) {
+        m.status = 'Bye';
+        m.winnerId = pA.id;
+        if (m.nextMatchId && totalRounds > 1) {
+          const nextMatch = matchesByRound[1][Math.floor(s / 2)];
+          const advancedSlot = toPlayerSlot(pA, seedNumA);
+          if (m.nextMatchSlot === 'A') {
+            nextMatch.playerA = advancedSlot;
+          } else {
+            nextMatch.playerB = advancedSlot;
+          }
+        }
+      } else if (!pA && pB) {
+        m.status = 'Bye';
+        m.winnerId = pB.id;
+        if (m.nextMatchId && totalRounds > 1) {
+          const nextMatch = matchesByRound[1][Math.floor(s / 2)];
+          const advancedSlot = toPlayerSlot(pB, seedNumB);
+          if (m.nextMatchSlot === 'A') {
+            nextMatch.playerA = advancedSlot;
+          } else {
+            nextMatch.playerB = advancedSlot;
+          }
         }
       }
-    } else if (!pA && pB) {
-      m.status = 'Bye';
-      m.winnerId = pB.id;
-      if (m.nextMatchId && totalRounds > 1) {
-        const nextMatch = matchesByRound[1][Math.floor(s / 2)];
-        const advancedSlot = toPlayerSlot(pB, seedNumB);
-        if (m.nextMatchSlot === 'A') {
-          nextMatch.playerA = advancedSlot;
-        } else {
-          nextMatch.playerB = advancedSlot;
-        }
-      }
+    }
+  } else {
+    // Default pre-built branch mode: fill Round 0 matches sequentially as participants confirm
+    for (let s = 0; s < roundZero.length; s++) {
+      const m = roundZero[s];
+      const idxA = s * 2;
+      const idxB = s * 2 + 1;
+      const pA = idxA < confirmed.length ? confirmed[idxA] : null;
+      const pB = idxB < confirmed.length ? confirmed[idxB] : null;
+
+      m.playerA = pA
+        ? toPlayerSlot(pA, pA.seed ?? idxA + 1)
+        : createWaitingOpponentSlot('Menunggu Pendaftar Baru');
+      m.playerB = pB
+        ? toPlayerSlot(pB, pB.seed ?? idxB + 1)
+        : createWaitingOpponentSlot('Menunggu Pendaftar Baru');
     }
   }
 

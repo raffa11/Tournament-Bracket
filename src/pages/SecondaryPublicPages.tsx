@@ -48,15 +48,15 @@ export function ResultsPage({
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-      <div className="flex flex-col gap-4 border-b border-[#DDD9CE] pb-6 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-4 border-b border-[#E2E6DF] pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-bold tracking-widest text-[#15803D]">
             RIWAYAT & SKOR PERTANDINGAN RESMI
           </p>
-          <h1 className="font-display mt-1 text-4xl font-bold tracking-tight text-[#0F1115] uppercase">
+          <h1 className="font-display mt-1 text-4xl font-extrabold tracking-tight text-[#0B0D0F]">
             Hasil & Riwayat Laga
           </h1>
-          <p className="mt-1 text-sm text-[#525866]">
+          <p className="mt-1 text-sm text-[#525A65]">
             Rekam jejak skor resmi yang telah disahkan panitia, adu penalti, keputusan
             Walkover, dan peserta yang melaju.
           </p>
@@ -64,7 +64,7 @@ export function ResultsPage({
         <button
           type="button"
           onClick={() => onNavigate('bracket')}
-          className="inline-flex min-h-11 self-start items-center rounded-lg border border-[#0F1115] bg-white px-4 py-2 text-sm font-semibold text-[#0F1115] transition-colors hover:bg-[#0F1115] hover:text-white sm:self-auto"
+          className="inline-flex min-h-11 self-start items-center rounded-full border border-[#0B0D0F] bg-white px-5 py-2 text-sm font-semibold text-[#0B0D0F] transition-colors hover:bg-[#0B0D0F] hover:text-white sm:self-auto"
         >
           Lihat Bagan Lengkap
         </button>
@@ -72,27 +72,27 @@ export function ResultsPage({
 
       {/* Ringkasan Statistik Pertandingan */}
       <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div className="rounded-xl border border-[#DDD9CE] bg-white p-4">
-          <p className="text-xs font-medium text-[#525866]">Laga Selesai</p>
-          <p className="font-mono-tabular mt-1 text-2xl font-bold text-[#15803D]">
+        <div className="rounded-2xl border border-[#E2E6DF] bg-white p-4">
+          <p className="text-xs font-medium text-[#525A65]">Laga Selesai</p>
+          <p className="font-mono-tabular mt-1 text-2xl font-extrabold text-[#15803D]">
             {stats.completedCount}
           </p>
         </div>
-        <div className="rounded-xl border border-[#DDD9CE] bg-white p-4">
-          <p className="text-xs font-medium text-[#525866]">Total Gol Tercipta</p>
-          <p className="font-mono-tabular mt-1 text-2xl font-bold text-[#0F1115]">
+        <div className="rounded-2xl border border-[#E2E6DF] bg-white p-4">
+          <p className="text-xs font-medium text-[#525A65]">Total Gol Tercipta</p>
+          <p className="font-mono-tabular mt-1 text-2xl font-extrabold text-[#0B0D0F]">
             {stats.totalGoals}
           </p>
         </div>
-        <div className="rounded-xl border border-[#DDD9CE] bg-white p-4">
-          <p className="text-xs font-medium text-[#525866]">Adu Penalti</p>
-          <p className="font-mono-tabular mt-1 text-2xl font-bold text-[#0F1115]">
+        <div className="rounded-2xl border border-[#E2E6DF] bg-white p-4">
+          <p className="text-xs font-medium text-[#525A65]">Adu Penalti</p>
+          <p className="font-mono-tabular mt-1 text-2xl font-extrabold text-[#0B0D0F]">
             {stats.penaltyCount}
           </p>
         </div>
-        <div className="rounded-xl border border-[#DDD9CE] bg-white p-4">
-          <p className="text-xs font-medium text-[#525866]">Walkover (WO)</p>
-          <p className="font-mono-tabular mt-1 text-2xl font-bold text-[#B45309]">
+        <div className="rounded-2xl border border-[#E2E6DF] bg-white p-4">
+          <p className="text-xs font-medium text-[#525A65]">Walkover (WO)</p>
+          <p className="font-mono-tabular mt-1 text-2xl font-extrabold text-[#B45309]">
             {stats.walkoverCount}
           </p>
         </div>
@@ -104,7 +104,7 @@ export function ResultsPage({
           <div className="relative w-full md:max-w-sm">
             <Search
               aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#525866]"
+              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#525A65]"
             />
             <input
               type="search"
@@ -112,14 +112,14 @@ export function ResultsPage({
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Cari riwayat pertandingan"
               placeholder="Cari pemain, username, atau kode laga..."
-              className="w-full rounded-lg border border-[#DDD9CE] bg-white py-2 pr-9 pl-10 text-sm text-[#0F1115] placeholder-[#525866]/60 focus:border-[#0F1115] focus:outline-none"
+              className="w-full rounded-full border border-[#E2E6DF] bg-white py-2.5 pr-9 pl-10 text-sm text-[#0B0D0F] placeholder-[#525A65]/60 focus:border-[#0B0D0F] focus:outline-none"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label="Hapus pencarian riwayat"
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-[#525866] hover:text-[#0F1115]"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-[#525A65] hover:text-[#0B0D0F]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -129,17 +129,17 @@ export function ResultsPage({
           <div
             role="group"
             aria-label="Filter babak riwayat pertandingan"
-            className="flex flex-wrap items-center gap-1 rounded-lg border border-[#DDD9CE] bg-white p-1"
+            className="flex flex-wrap items-center gap-1 rounded-full border border-[#E2E6DF] bg-white p-1"
           >
             {roundOptions.map((round) => (
               <button
                 key={round}
                 type="button"
                 onClick={() => setRoundFilter(round)}
-                className={`whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
                   roundFilter === round
-                    ? 'bg-[#DC2626] text-white'
-                    : 'text-[#525866] hover:text-[#0F1115]'
+                    ? 'bg-[#0B0D0F] text-[#C4F135]'
+                    : 'text-[#525A65] hover:text-[#0B0D0F]'
                 }`}
               >
                 {round}
@@ -150,13 +150,13 @@ export function ResultsPage({
       )}
 
       {completedMatches.length === 0 ? (
-        <div className="mt-6 rounded-xl border border-[#DDD9CE] bg-white p-12 text-center">
-          <p className="text-base font-semibold text-[#0F1115]">
+        <div className="mt-6 rounded-3xl border border-[#E2E6DF] bg-white p-12 text-center">
+          <p className="text-base font-semibold text-[#0B0D0F]">
             {stats.completedCount === 0
               ? 'Belum Ada Hasil Pertandingan'
               : 'Tidak Ada Riwayat Laga yang Cocok'}
           </p>
-          <p className="mt-1.5 text-sm text-[#525866]">
+          <p className="mt-1.5 text-sm text-[#525A65]">
             {stats.completedCount === 0
               ? 'Hasil pertandingan yang telah dikonfirmasi admin akan dicatat secara otomatis di halaman ini.'
               : 'Ubah filter babak atau kata kunci pencarian Anda.'}
@@ -173,11 +173,11 @@ export function ResultsPage({
               return (
                 <article
                   key={`mobile-${m.id}`}
-                  className="rounded-xl border border-[#DDD9CE] bg-white p-4"
+                  className="rounded-2xl border border-[#E2E6DF] bg-white p-4"
                 >
-                  <div className="flex items-center justify-between border-b border-[#DDD9CE] pb-2.5 text-xs text-[#525866]">
+                  <div className="flex items-center justify-between border-b border-[#E2E6DF] pb-2.5 text-xs text-[#525A65]">
                     <span>
-                      <strong className="font-mono-tabular text-[#0F1115]">
+                      <strong className="font-mono-tabular text-[#0B0D0F]">
                         {m.matchCode || m.id}
                       </strong>{' '}
                       · {m.roundName}
@@ -191,14 +191,14 @@ export function ResultsPage({
                     <div className="flex items-center justify-between gap-2">
                       <span
                         className={`truncate text-sm font-semibold ${
-                          winB ? 'text-[#525866] line-through' : 'text-[#0F1115]'
+                          winB ? 'text-[#525A65] line-through' : 'text-[#0B0D0F]'
                         }`}
                       >
                         {m.playerA.displayName}
                       </span>
                       <span
                         className={`font-mono-tabular text-base font-bold ${
-                          winA ? 'text-[#15803D]' : 'text-[#0F1115]'
+                          winA ? 'text-[#15803D]' : 'text-[#0B0D0F]'
                         }`}
                       >
                         {m.scoreA}
@@ -207,14 +207,14 @@ export function ResultsPage({
                     <div className="flex items-center justify-between gap-2">
                       <span
                         className={`truncate text-sm font-semibold ${
-                          winA ? 'text-[#525866] line-through' : 'text-[#0F1115]'
+                          winA ? 'text-[#525A65] line-through' : 'text-[#0B0D0F]'
                         }`}
                       >
                         {m.playerB.displayName}
                       </span>
                       <span
                         className={`font-mono-tabular text-base font-bold ${
-                          winB ? 'text-[#15803D]' : 'text-[#0F1115]'
+                          winB ? 'text-[#15803D]' : 'text-[#0B0D0F]'
                         }`}
                       >
                         {m.scoreB}
@@ -222,18 +222,18 @@ export function ResultsPage({
                     </div>
                   </div>
 
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#DDD9CE] pt-2.5 text-xs">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E6DF] pt-2.5 text-xs">
                     <span className="font-semibold text-[#15803D]">
                       Pemenang: {winnerName}
                     </span>
                     {m.penaltyA !== undefined && m.penaltyA !== null && (
-                      <span className="font-mono-tabular font-semibold text-[#525866]">
+                      <span className="font-mono-tabular font-semibold text-[#525A65]">
                         PEN {m.penaltyA} - {m.penaltyB}
                       </span>
                     )}
                   </div>
                   {m.resultNotes && (
-                    <p className="mt-1.5 text-xs text-[#525866]">
+                    <p className="mt-1.5 text-xs text-[#525A65]">
                       Catatan: {m.resultNotes}
                     </p>
                   )}
@@ -243,10 +243,10 @@ export function ResultsPage({
           </div>
 
           {/* Desktop Match History Table */}
-          <div className="mt-6 hidden overflow-x-auto rounded-xl border border-[#DDD9CE] bg-white md:block">
+          <div className="mt-6 hidden overflow-x-auto rounded-3xl border border-[#E2E6DF] bg-white md:block">
             <table className="w-full min-w-[680px] border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-[#DDD9CE] bg-[#EFECE4]/70 text-xs font-bold text-[#525866]">
+                <tr className="border-b border-[#E2E6DF] bg-[#F4F5F2]/80 text-xs font-bold text-[#525A65]">
                   <th className="px-5 py-3.5">Laga</th>
                   <th className="px-5 py-3.5">Babak</th>
                   <th className="px-5 py-3.5">Pemain A</th>
@@ -255,20 +255,20 @@ export function ResultsPage({
                   <th className="px-5 py-3.5 text-right">Pemenang</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#DDD9CE]">
+              <tbody className="divide-y divide-[#E2E6DF]">
                 {completedMatches.map((m) => {
                   const winA = m.winnerId === m.playerA.participantId;
                   const winB = m.winnerId === m.playerB.participantId;
                   const winnerName = winA ? m.playerA.displayName : m.playerB.displayName;
                   return (
-                    <tr key={m.id} className="hover:bg-[#F7F6F1]">
-                      <td className="font-mono-tabular px-5 py-4 text-xs font-bold text-[#0F1115]">
+                    <tr key={m.id} className="hover:bg-[#F4F5F2]/60">
+                      <td className="font-mono-tabular px-5 py-4 text-xs font-bold text-[#0B0D0F]">
                         {m.matchCode || m.id}
                       </td>
-                      <td className="px-5 py-4 text-[#525866]">
+                      <td className="px-5 py-4 text-[#525A65]">
                         <p>{m.roundName}</p>
                         {m.resultNotes && (
-                          <p className="mt-0.5 max-w-xs truncate text-xs text-[#525866]">
+                          <p className="mt-0.5 max-w-xs truncate text-xs text-[#525A65]">
                             {m.resultNotes}
                           </p>
                         )}
@@ -276,24 +276,24 @@ export function ResultsPage({
                       <td className="px-5 py-4">
                         <p
                           className={`font-medium ${
-                            winB ? 'text-[#525866] line-through' : 'text-[#0F1115]'
+                            winB ? 'text-[#525A65] line-through' : 'text-[#0B0D0F]'
                           }`}
                         >
                           {m.playerA.displayName}
                         </p>
-                        <p className="text-xs text-[#525866]">
+                        <p className="text-xs text-[#525A65]">
                           {m.playerA.efootballUsername}
                         </p>
                       </td>
-                      <td className="font-mono-tabular px-5 py-4 text-center font-bold text-[#0F1115]">
+                      <td className="font-mono-tabular px-5 py-4 text-center font-bold text-[#0B0D0F]">
                         {m.scoreA} - {m.scoreB}
                         {m.isWalkover && (
-                          <span className="block text-[11px] font-bold text-[#DC2626]">
+                          <span className="block text-[11px] font-bold text-[#E11D48]">
                             WALKOVER (WO)
                           </span>
                         )}
                         {m.penaltyA !== undefined && m.penaltyA !== null && (
-                          <span className="block text-[11px] font-semibold text-[#525866]">
+                          <span className="block text-[11px] font-semibold text-[#525A65]">
                             PEN ({m.penaltyA} - {m.penaltyB})
                           </span>
                         )}
@@ -301,12 +301,12 @@ export function ResultsPage({
                       <td className="px-5 py-4">
                         <p
                           className={`font-medium ${
-                            winA ? 'text-[#525866] line-through' : 'text-[#0F1115]'
+                            winA ? 'text-[#525A65] line-through' : 'text-[#0B0D0F]'
                           }`}
                         >
                           {m.playerB.displayName}
                         </p>
-                        <p className="text-xs text-[#525866]">
+                        <p className="text-xs text-[#525A65]">
                           {m.playerB.efootballUsername}
                         </p>
                       </td>
@@ -337,50 +337,50 @@ export function RulesPage({
       <p className="text-xs font-bold tracking-widest text-[#15803D]">
         REGULASI & PROTOKOL PERTANDINGAN
       </p>
-      <h1 className="font-display mt-1 text-4xl font-bold tracking-tight text-[#0F1115] uppercase">
+      <h1 className="font-display mt-1 text-4xl font-extrabold tracking-tight text-[#0B0D0F]">
         Peraturan Turnamen
       </h1>
-      <p className="mt-2 text-sm text-[#525866]">
+      <p className="mt-2 text-sm text-[#525A65]">
         Regulasi resmi dan standar durasi timer pertandingan untuk {config.name}.
       </p>
 
-      <div className="mt-8 divide-y divide-[#DDD9CE] rounded-xl border border-[#DDD9CE] bg-white px-6">
+      <div className="mt-8 divide-y divide-[#E2E6DF] rounded-3xl border border-[#E2E6DF] bg-white px-6">
         {config.rules.map((rule) => (
           <div key={rule.id} className="py-5">
-            <h2 className="text-base font-bold text-[#0F1115]">{rule.title}</h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#525866]">
+            <h2 className="text-base font-bold text-[#0B0D0F]">{rule.title}</h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#525A65]">
               {rule.detail}
             </p>
           </div>
         ))}
       </div>
 
-      <div className="mt-8 rounded-xl border border-[#DDD9CE] bg-white p-6">
-        <h2 className="font-display text-2xl font-bold text-[#0F1115]">
+      <div className="mt-8 rounded-3xl border border-[#E2E6DF] bg-white p-6">
+        <h2 className="font-display text-2xl font-extrabold text-[#0B0D0F]">
           Standar Timer Tahapan Pertandingan
         </h2>
         <dl className="mt-4 grid gap-4 sm:grid-cols-2 md:grid-cols-4">
-          <div className="border-t border-[#DDD9CE] pt-3">
-            <dt className="text-xs text-[#525866]">Kedatangan Pemain</dt>
-            <dd className="font-mono-tabular mt-1 text-lg font-bold text-[#0F1115]">
+          <div className="border-t border-[#E2E6DF] pt-3">
+            <dt className="text-xs text-[#525A65]">Kedatangan Pemain</dt>
+            <dd className="font-mono-tabular mt-1 text-lg font-bold text-[#0B0D0F]">
               {config.timers.arrivalMinutes} menit
             </dd>
           </div>
-          <div className="border-t border-[#DDD9CE] pt-3">
-            <dt className="text-xs text-[#525866]">Persiapan Laga</dt>
-            <dd className="font-mono-tabular mt-1 text-lg font-bold text-[#0F1115]">
+          <div className="border-t border-[#E2E6DF] pt-3">
+            <dt className="text-xs text-[#525A65]">Persiapan Laga</dt>
+            <dd className="font-mono-tabular mt-1 text-lg font-bold text-[#0B0D0F]">
               {config.timers.preparationMinutes} menit
             </dd>
           </div>
-          <div className="border-t border-[#DDD9CE] pt-3">
-            <dt className="text-xs text-[#525866]">Pertandingan Utama</dt>
-            <dd className="font-mono-tabular mt-1 text-lg font-bold text-[#DC2626]">
+          <div className="border-t border-[#E2E6DF] pt-3">
+            <dt className="text-xs text-[#525A65]">Pertandingan Utama</dt>
+            <dd className="font-mono-tabular mt-1 text-lg font-bold text-[#15803D]">
               {config.timers.mainMatchMinutes} menit
             </dd>
           </div>
-          <div className="border-t border-[#DDD9CE] pt-3">
-            <dt className="text-xs text-[#525866]">Perpanjangan Waktu</dt>
-            <dd className="font-mono-tabular mt-1 text-lg font-bold text-[#0F1115]">
+          <div className="border-t border-[#E2E6DF] pt-3">
+            <dt className="text-xs text-[#525A65]">Perpanjangan Waktu</dt>
+            <dd className="font-mono-tabular mt-1 text-lg font-bold text-[#0B0D0F]">
               {config.timers.firstExtraTimeMinutes} +{' '}
               {config.timers.secondExtraTimeMinutes} menit
             </dd>
@@ -392,7 +392,7 @@ export function RulesPage({
         <button
           type="button"
           onClick={() => onNavigate('register')}
-          className="inline-flex min-h-11 items-center rounded-lg bg-[#DC2626] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#B91C1C]"
+          className="inline-flex min-h-11 items-center rounded-full bg-[#C4F135] px-6 py-2.5 text-sm font-bold text-[#0B0D0F] transition-colors hover:bg-[#B5E322]"
         >
           Lanjut ke Pendaftaran
         </button>
@@ -417,9 +417,9 @@ export function ChampionPage({
 
   return (
     <section className="mx-auto max-w-5xl space-y-8 px-4 py-12 sm:px-6 lg:px-8">
-      <div className="grid gap-8 rounded-xl border border-[#DDD9CE] bg-white p-6 sm:p-8 lg:grid-cols-12 lg:items-center">
+      <div className="grid gap-8 rounded-3xl bg-[#0B0D0F] p-6 text-white sm:p-8 lg:grid-cols-12 lg:items-center">
         <div className="lg:col-span-5">
-          <div className="overflow-hidden rounded-xl border border-[#DDD9CE] bg-[#F7F6F1]">
+          <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#15191F]">
             <img
               src={TROPHY_CREST_IMAGE}
               alt="Trofi Juara Efootball Tournament By Ruang Gaming"
@@ -430,26 +430,26 @@ export function ChampionPage({
         </div>
 
         <div className="flex flex-col gap-5 lg:col-span-7">
-          <div className="flex items-center gap-2 text-xs font-bold tracking-widest text-[#15803D]">
-            <Trophy className="h-4 w-4 text-[#DC2626]" />
+          <div className="flex items-center gap-2 text-xs font-bold tracking-widest text-[#C4F135]">
+            <Trophy className="h-4 w-4 text-[#C4F135]" />
             <span>JUARA TURNAMEN RESMI</span>
           </div>
 
           {champion ? (
             <>
-              <h1 className="font-display text-4xl font-bold text-[#0F1115] uppercase sm:text-5xl">
+              <h1 className="font-display text-4xl font-extrabold text-white sm:text-5xl">
                 {champion.fullName}
               </h1>
-              <p className="text-base font-medium text-[#525866]">
+              <p className="text-base font-medium text-white/75">
                 {champion.efootballUsername} · {champion.clubName || 'Independen'}
                 {champion.seed ? ` · Seed #${champion.seed}` : ''}
               </p>
               {finalScoreLabel && (
-                <div className="rounded-lg border border-[#15803D]/40 bg-[#ECFDF3] px-4 py-3">
-                  <p className="text-xs font-semibold text-[#15803D]">
+                <div className="rounded-2xl border border-[#C4F135]/40 bg-[#15191F] px-4 py-3">
+                  <p className="text-xs font-semibold text-[#C4F135]">
                     Skor Pengesahan Grand Final
                   </p>
-                  <p className="font-mono-tabular mt-0.5 text-2xl font-bold text-[#0F1115]">
+                  <p className="font-mono-tabular mt-0.5 text-2xl font-extrabold text-white">
                     {finalScoreLabel}
                   </p>
                 </div>
@@ -457,10 +457,10 @@ export function ChampionPage({
             </>
           ) : (
             <>
-              <h1 className="font-display text-4xl font-bold text-[#0F1115] uppercase sm:text-5xl">
+              <h1 className="font-display text-4xl font-extrabold text-white sm:text-5xl">
                 Juara Belum Ditentukan
               </h1>
-              <p className="text-sm leading-relaxed text-[#525866] sm:text-base">
+              <p className="text-sm leading-relaxed text-white/70 sm:text-base">
                 {config.name} belum memasuki fase final. Setelah pertandingan Grand
                 Final selesai dan pemenang disahkan oleh admin, profil juara resmi akan
                 ditampilkan di sini secara otomatis.
@@ -468,9 +468,9 @@ export function ChampionPage({
             </>
           )}
 
-          <div className="border-t border-[#DDD9CE] pt-5">
-            <p className="text-xs text-[#525866]">Status Grand Final</p>
-            <p className="mt-1 text-lg font-bold text-[#0F1115]">
+          <div className="border-t border-white/15 pt-5">
+            <p className="text-xs text-white/65">Status Grand Final</p>
+            <p className="mt-1 text-lg font-bold text-white">
               {grandFinal
                 ? `${grandFinal.playerA.displayName} vs ${grandFinal.playerB.displayName}`
                 : 'Menunggu Bagan Grand Final'}{' '}
@@ -482,14 +482,14 @@ export function ChampionPage({
             <button
               type="button"
               onClick={() => onNavigate('bracket')}
-              className="inline-flex min-h-11 items-center rounded-lg bg-[#DC2626] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#B91C1C]"
+              className="inline-flex min-h-11 items-center rounded-full bg-[#C4F135] px-6 py-2.5 text-sm font-bold text-[#0B0D0F] transition-colors hover:bg-[#B5E322]"
             >
               Lihat Bracket Turnamen
             </button>
             <button
               type="button"
               onClick={() => onNavigate('results')}
-              className="inline-flex min-h-11 items-center rounded-lg border border-[#0F1115] bg-[#F7F6F1] px-5 py-2.5 text-sm font-semibold text-[#0F1115] transition-colors hover:bg-[#0F1115] hover:text-white"
+              className="inline-flex min-h-11 items-center rounded-full border border-white/25 bg-white/10 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:border-[#C4F135] hover:text-[#C4F135]"
             >
               Lihat Hasil Laga
             </button>
@@ -499,27 +499,27 @@ export function ChampionPage({
 
       {/* Perjalanan Juara di Fase Gugur */}
       {champion && winningMatches.length > 0 && (
-        <div className="rounded-xl border border-[#DDD9CE] bg-white p-6">
+        <div className="rounded-3xl border border-[#E2E6DF] bg-white p-6">
           <p className="text-xs font-bold tracking-widest text-[#15803D]">
             REKAM JEJAK KEMENANGAN
           </p>
-          <h2 className="font-display mt-1 text-2xl font-bold text-[#0F1115] uppercase">
+          <h2 className="font-display mt-1 text-2xl font-extrabold text-[#0B0D0F]">
             Perjalanan Menuju Juara
           </h2>
-          <div className="mt-4 divide-y divide-[#DDD9CE]">
+          <div className="mt-4 divide-y divide-[#E2E6DF]">
             {winningMatches.map((m) => (
               <div
                 key={m.id}
                 className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
-                  <p className="text-xs font-semibold text-[#525866]">
-                    <span className="font-mono-tabular text-[#0F1115]">
+                  <p className="text-xs font-semibold text-[#525A65]">
+                    <span className="font-mono-tabular text-[#0B0D0F]">
                       {m.matchCode || m.id}
                     </span>{' '}
                     · {m.roundName}
                   </p>
-                  <p className="mt-0.5 text-sm font-semibold text-[#0F1115]">
+                  <p className="mt-0.5 text-sm font-semibold text-[#0B0D0F]">
                     {m.playerA.displayName} vs {m.playerB.displayName}
                   </p>
                 </div>

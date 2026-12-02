@@ -28,13 +28,19 @@ import {
   updateMatchPairingSlots,
   type PairingSlotChoice,
 } from '../utils/bracket';
-import { computeBracketStructure } from '../utils/tournament';
+import {
+  BRACKET_SIZE_PRESETS,
+  computeBracketStructure,
+  normalizeBracketPreset,
+  type BracketCapacityPreset,
+} from '../utils/tournament';
 import { EditPairingModal } from './EditPairingModal';
 
 interface AdminBracketEditorProps {
   participants: Participant[];
   matches: BracketMatch[];
   logs: ActivityLogEntry[];
+  maxParticipants?: number;
   onCommitEditedBracket: (params: {
     nextMatches: BracketMatch[];
     auditAction: string;
@@ -42,6 +48,10 @@ interface AdminBracketEditorProps {
     clearMatchResults?: boolean;
   }) => Promise<AdminMutationResult> | AdminMutationResult;
   onRegenerateBracket?: (
+    force?: boolean
+  ) => Promise<AdminMutationResult> | AdminMutationResult;
+  onChangeBracketSize?: (
+    nextSize: BracketCapacityPreset,
     force?: boolean
   ) => Promise<AdminMutationResult> | AdminMutationResult;
   onOpenAddParticipant: () => void;
@@ -57,8 +67,10 @@ export function AdminBracketEditor({
   participants,
   matches,
   logs,
+  maxParticipants = 16,
   onCommitEditedBracket,
   onRegenerateBracket,
+  onChangeBracketSize,
   onOpenAddParticipant,
   onOpenEditParticipant,
   onRequestDeleteParticipant,
@@ -100,9 +112,14 @@ export function AdminBracketEditor({
     [participants]
   );
 
+  const activePreset = normalizeBracketPreset(maxParticipants);
+
   const bracketPlan = useMemo(
-    () => computeBracketStructure(confirmedParticipants.length),
-    [confirmedParticipants.length]
+    () =>
+      computeBracketStructure(
+        Math.max(activePreset, confirmedParticipants.length)
+      ),
+    [activePreset, confirmedParticipants.length]
   );
 
   // Map participantId -> active slot badge(s) in current bracket
@@ -366,13 +383,35 @@ export function AdminBracketEditor({
           type: 'success',
           message:
             confirmedParticipants.length === 0
-              ? 'Bracket dikosongkan karena belum ada peserta berstatus Confirmed.'
-              : `Bracket berhasil disusun ulang untuk ${confirmedParticipants.length} peserta terkonfirmasi.`,
+              ? `Struktur bracket ${activePreset} peserta (${activePreset - 1} pertandingan) disiapkan.`
+              : `Bracket ${activePreset} peserta berhasil disinkronkan untuk ${confirmedParticipants.length} peserta terkonfirmasi.`,
         });
       }
     } finally {
       setBusyAction(false);
       setResetDialogOpen(false);
+    }
+  };
+
+  const handleSelectBracketSize = async (preset: BracketCapacityPreset) => {
+    if (!onChangeBracketSize || busyAction) return;
+    setBusyAction(true);
+    setNotice(null);
+    try {
+      const res = await onChangeBracketSize(preset, false);
+      if (!res.ok) {
+        setNotice({
+          type: 'error',
+          message: res.error || 'Gagal mengubah kapasitas bagan.',
+        });
+      } else {
+        setNotice({
+          type: 'success',
+          message: `Bagan diubah ke struktur ${preset} peserta (${preset - 1} pertandingan: ${computeBracketStructure(preset).roundNames.join(' → ')}).`,
+        });
+      }
+    } finally {
+      setBusyAction(false);
     }
   };
 
@@ -625,6 +664,46 @@ export function AdminBracketEditor({
         </div>
       )}
 
+      {/* 3-Mode Bracket Capacity Switcher (8 / 16 / 32 Peserta) */}
+      {onChangeBracketSize && (
+        <div className="flex flex-col gap-3 rounded-xl border border-[#DDD9CE] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-xs font-bold tracking-wider text-[#0F1115]">
+              PILIH CABANG KAPASITAS BAGAN (8 · 16 · 32 PESERTA)
+            </p>
+            <p className="mt-0.5 text-xs text-[#525866]">
+              Seluruh cabang babak dibuat sejak awal. Peserta baru yang terkonfirmasi
+              otomatis mengisi slot babak pertama tanpa langsung melompat ke Grand Final.
+            </p>
+          </div>
+          <div
+            role="group"
+            aria-label="Pilih kapasitas bagan admin"
+            className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[#DDD9CE] bg-[#F7F6F1] p-1"
+          >
+            {BRACKET_SIZE_PRESETS.map((preset) => {
+              const active = activePreset === preset;
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  disabled={busyAction}
+                  onClick={() => handleSelectBracketSize(preset)}
+                  aria-pressed={active}
+                  className={`whitespace-nowrap rounded-md px-3.5 py-2 text-xs font-bold transition-colors disabled:opacity-50 ${
+                    active
+                      ? 'bg-[#0F1115] text-white'
+                      : 'text-[#525866] hover:bg-white hover:text-[#0F1115]'
+                  }`}
+                >
+                  {preset} Peserta ({preset - 1} Laga)
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* 4 Summary Metrics */}
       <div className="grid gap-4 sm:grid-cols-4">
         <div className="rounded-xl border border-[#DDD9CE] bg-white p-5">
@@ -636,17 +715,13 @@ export function AdminBracketEditor({
         <div className="rounded-xl border border-[#DDD9CE] bg-white p-5">
           <p className="text-xs font-medium text-[#525866]">Kapasitas Bagan</p>
           <p className="font-mono-tabular mt-1.5 text-2xl font-bold text-[#15803D]">
-            {confirmedParticipants.length === 0
-              ? '—'
-              : confirmedParticipants.length === 1
-                ? '2 Slot (Final Awal)'
-                : `${bracketPlan.capacity} Slot`}
+            {bracketPlan.capacity} Slot ({bracketPlan.totalRounds} Babak)
           </p>
         </div>
         <div className="rounded-xl border border-[#DDD9CE] bg-white p-5">
-          <p className="text-xs font-medium text-[#525866]">Slot BYE</p>
+          <p className="text-xs font-medium text-[#525866]">Slot Terbuka Awal</p>
           <p className="font-mono-tabular mt-1.5 text-2xl font-bold text-[#0F1115]">
-            {confirmedParticipants.length < 2 ? '0' : bracketPlan.byeCount}
+            {Math.max(0, bracketPlan.capacity - confirmedParticipants.length)} Slot
           </p>
         </div>
         <div className="rounded-xl border border-[#DDD9CE] bg-white p-5">
@@ -838,15 +913,21 @@ export function AdminBracketEditor({
           ) : (
             <div className="bracket-scroll mt-4 overflow-x-auto rounded-lg bg-[#EFECE4]/60 p-4">
               <div
-                className="grid gap-6"
                 style={{
-                  gridTemplateColumns: `repeat(${rounds.length}, minmax(260px, 1fr))`,
                   minWidth: `${Math.max(1, rounds.length) * 280}px`,
                 }}
               >
-                {rounds.map((round) => (
-                  <div key={round.roundIndex} className="flex flex-col gap-4">
-                    <div className="border-b-2 border-[#0F1115] pb-2">
+                <div
+                  className="mb-4 grid gap-8"
+                  style={{
+                    gridTemplateColumns: `repeat(${rounds.length}, minmax(250px, 1fr))`,
+                  }}
+                >
+                  {rounds.map((round) => (
+                    <div
+                      key={`header-${round.roundIndex}`}
+                      className="border-b-2 border-[#0F1115] pb-2"
+                    >
                       <p className="font-display text-lg font-bold text-[#0F1115] uppercase">
                         {round.roundName}
                       </p>
@@ -854,69 +935,111 @@ export function AdminBracketEditor({
                         {round.matches.length} Pertandingan
                       </p>
                     </div>
+                  ))}
+                </div>
 
-                    <div className="flex flex-1 flex-col justify-around gap-4">
-                      {round.matches.map((match) => {
-                        const locked = isMatchLockedForStructureEdit(match);
-                        const code = getMatchCode(match);
-                        return (
-                          <div
-                            key={match.id}
-                            className="rounded-xl border border-[#DDD9CE] bg-white p-3 shadow-xs"
-                          >
-                            <div className="mb-2.5 flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2">
-                                <span className="font-mono-tabular text-xs font-bold text-[#DC2626]">
-                                  {code}
-                                </span>
-                                <span className="text-[10px] font-bold text-[#525866]">
-                                  {match.status === 'Bye'
-                                    ? 'BYE'
-                                    : match.status === 'Live'
-                                      ? 'BERLANGSUNG'
-                                      : match.status === 'Completed'
-                                        ? 'SELESAI'
-                                        : 'TERJADWAL'}
-                                </span>
+                <div
+                  className="grid gap-8"
+                  style={{
+                    gridTemplateColumns: `repeat(${rounds.length}, minmax(250px, 1fr))`,
+                  }}
+                >
+                  {rounds.map((round, rIdx) => {
+                    const isLastRound = rIdx === rounds.length - 1;
+                    return (
+                      <div
+                        key={round.roundIndex}
+                        className="grid"
+                        style={{
+                          gridTemplateRows: `repeat(${round.matches.length}, minmax(0, 1fr))`,
+                        }}
+                      >
+                        {round.matches.map((match, mIdx) => {
+                          const locked = isMatchLockedForStructureEdit(match);
+                          const code = getMatchCode(match);
+                          return (
+                            <div
+                              key={match.id}
+                              className="relative flex items-center py-2"
+                            >
+                              {rIdx > 0 && (
+                                <span
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute top-1/2 -left-[17px] h-[1.5px] w-[17px] -translate-y-1/2 bg-[#949D8F]"
+                                />
+                              )}
+
+                              <div className="w-full rounded-xl border border-[#DDD9CE] bg-white p-3 shadow-xs">
+                                <div className="mb-2.5 flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-mono-tabular text-xs font-bold text-[#DC2626]">
+                                      {code}
+                                    </span>
+                                    <span className="text-[10px] font-bold text-[#525866]">
+                                      {match.status === 'Bye'
+                                        ? 'BYE'
+                                        : match.status === 'Live'
+                                          ? 'BERLANGSUNG'
+                                          : match.status === 'Completed'
+                                            ? 'SELESAI'
+                                            : 'TERJADWAL'}
+                                    </span>
+                                  </div>
+
+                                  {!locked && (
+                                    <div className="flex items-center gap-1">
+                                      <button
+                                        type="button"
+                                        disabled={busyAction}
+                                        title="Tukar posisi Pemain A dan Pemain B"
+                                        aria-label={`Tukar A dan B di ${code}`}
+                                        onClick={() => handleQuickSwapInsideMatch(match)}
+                                        className="inline-flex items-center gap-1 rounded border border-[#15803D]/30 bg-[#ECFDF3] px-2 py-1 text-[11px] font-semibold text-[#15803D] hover:border-[#15803D] hover:bg-[#15803D] hover:text-white disabled:opacity-50"
+                                      >
+                                        <ArrowLeftRight className="h-3 w-3" />
+                                        <span>Tukar</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={busyAction}
+                                        aria-label={`Edit pairing ${code}`}
+                                        onClick={() => setEditingMatch(match)}
+                                        className="inline-flex items-center gap-1 rounded border border-[#DDD9CE] bg-[#F7F6F1] px-2 py-1 text-[11px] font-semibold text-[#0F1115] hover:border-[#0F1115] disabled:opacity-50"
+                                      >
+                                        <SlidersHorizontal className="h-3 w-3" />
+                                        <span>Pairing</span>
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+
+                                <div className="space-y-1.5">
+                                  {renderSlotRow(match, 'A', match.playerA)}
+                                  {renderSlotRow(match, 'B', match.playerB)}
+                                </div>
                               </div>
 
-                              {!locked && (
-                                <div className="flex items-center gap-1">
-                                  <button
-                                    type="button"
-                                    disabled={busyAction}
-                                    title="Tukar posisi Pemain A dan Pemain B"
-                                    aria-label={`Tukar A dan B di ${code}`}
-                                    onClick={() => handleQuickSwapInsideMatch(match)}
-                                    className="inline-flex items-center gap-1 rounded border border-[#15803D]/30 bg-[#ECFDF3] px-2 py-1 text-[11px] font-semibold text-[#15803D] hover:border-[#15803D] hover:bg-[#15803D] hover:text-white disabled:opacity-50"
-                                  >
-                                    <ArrowLeftRight className="h-3 w-3" />
-                                    <span>Tukar</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={busyAction}
-                                    aria-label={`Edit pairing ${code}`}
-                                    onClick={() => setEditingMatch(match)}
-                                    className="inline-flex items-center gap-1 rounded border border-[#DDD9CE] bg-[#F7F6F1] px-2 py-1 text-[11px] font-semibold text-[#0F1115] hover:border-[#0F1115] disabled:opacity-50"
-                                  >
-                                    <SlidersHorizontal className="h-3 w-3" />
-                                    <span>Pairing</span>
-                                  </button>
-                                </div>
+                              {!isLastRound && (
+                                <>
+                                  <span
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute top-1/2 -right-[17px] h-[1.5px] w-[17px] -translate-y-1/2 bg-[#949D8F]"
+                                  />
+                                  {mIdx % 2 === 0 && round.matches[mIdx + 1] && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="pointer-events-none absolute top-[calc(50%-0.75px)] -right-[16.75px] h-[calc(100%+1.5px)] w-[1.5px] bg-[#949D8F]"
+                                    />
+                                  )}
+                                </>
                               )}
                             </div>
-
-                            <div className="space-y-1.5">
-                              {renderSlotRow(match, 'A', match.playerA)}
-                              {renderSlotRow(match, 'B', match.playerB)}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           )}

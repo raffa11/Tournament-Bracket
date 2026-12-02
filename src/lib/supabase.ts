@@ -321,7 +321,7 @@ export async function fetchTournamentBracket(
       const feederCode = feederMap.get(`${matchId}:${slotKey}`);
       return {
         participantId: null,
-        displayName: feederCode ? `Pemenang ${feederCode}` : 'Menunggu Lawan',
+        displayName: feederCode ? `Pemenang ${feederCode}` : 'Menunggu Pendaftar Baru',
         efootballUsername: feederCode ? 'Menunggu Hasil' : 'Slot Terbuka',
         isBye: false,
       };
@@ -1113,7 +1113,7 @@ export async function adminDeleteParticipant(params: {
 export async function syncTournamentBracketInSupabase(params: {
   tournamentId: string;
   participants: Participant[];
-  config: Pick<TournamentConfig, 'tournamentStartAt' | 'timezone'>;
+  config: Pick<TournamentConfig, 'tournamentStartAt' | 'timezone' | 'maxParticipants'>;
   adminProfile: AdminProfile | null;
   forceRegenerate?: boolean;
 }): Promise<{
@@ -1187,14 +1187,6 @@ export async function syncTournamentBracketInSupabase(params: {
     ).length;
 
     if (plan.rounds.length === 0) {
-      if (existingList.length > 0) {
-        await insertAdminActivityLog({
-          tournamentUuid,
-          adminProfile: params.adminProfile,
-          category: 'Bracket',
-          action: 'Bracket dikosongkan karena belum ada peserta berstatus Confirmed.',
-        });
-      }
       return { ok: true, matches: [] };
     }
 
@@ -1291,12 +1283,16 @@ export async function syncTournamentBracketInSupabase(params: {
       };
     }
 
+    const bracketCapacity = (plan.rounds[0]?.matchCount ?? 4) * 2;
     await insertAdminActivityLog({
       tournamentUuid,
       adminProfile: params.adminProfile,
       category: 'Bracket',
-      action: `Bracket otomatis disinkronkan (${plan.matches.length} pertandingan) untuk ${confirmedCount} peserta terkonfirmasi.`,
-      metadata: { confirmedCount, matchCount: plan.matches.length },
+      action:
+        confirmedCount > 0
+          ? `Struktur bracket ${bracketCapacity} peserta (${plan.matches.length} pertandingan) disinkronkan untuk ${confirmedCount} peserta terkonfirmasi.`
+          : `Struktur awal bracket ${bracketCapacity} peserta (${plan.matches.length} pertandingan) dibuat dan siap diisi pendaftar.`,
+      metadata: { confirmedCount, matchCount: plan.matches.length, bracketCapacity },
     });
 
     const persisted = await fetchTournamentBracket(

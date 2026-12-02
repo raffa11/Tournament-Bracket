@@ -15,15 +15,15 @@ export function ProtectedAdminRoute({
 
   if (accessStatus === 'loading') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F7F6F1] px-4 text-[#0F1115]">
-        <div className="w-full max-w-sm rounded-xl border border-[#DDD9CE] bg-white p-6 text-center shadow-xs">
-          <p className="text-xs font-bold tracking-widest text-[#DC2626]">
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F5F2] px-4 text-[#0B0D0F]">
+        <div className="w-full max-w-sm rounded-3xl border border-[#E2E6DF] bg-white p-6 text-center">
+          <p className="text-xs font-bold tracking-widest text-[#15803D]">
             RUANG GAMING
           </p>
-          <p className="mt-2 text-sm font-semibold text-[#0F1115]">
+          <p className="mt-2 text-sm font-semibold text-[#0B0D0F]">
             Memverifikasi sesi admin...
           </p>
-          <p className="mt-1 text-xs text-[#525866]">
+          <p className="mt-1 text-xs text-[#525A65]">
             Memeriksa autentikasi dan izin akses Supabase.
           </p>
         </div>
