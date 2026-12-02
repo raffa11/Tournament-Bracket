@@ -1,0 +1,6 @@
+{
+  "name": "Kickoff Cup — eFootball Tournament Platform",
+  "description": "Competitive single-elimination eFootball tournament management platform with public live brackets, registration, match schedules, and an organizer control dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

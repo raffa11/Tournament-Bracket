@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Outfit", sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+
+  --color-canvas: #F4F5F2;
+  --color-paper: #FFFFFF;
+  --color-stone: #EBEDE8;
+  --color-arena: #0B0D0F;
+  --color-arena-soft: #15191D;
+  --color-ink: #0B0D0F;
+  --color-ink-muted: #525A65;
+  --color-lime: #C4F135;
+  --color-lime-hover: #B5E322;
+  --color-crimson: #E11D48;
+  --color-pitch: #15803D;
+  --color-pitch-soft: #ECFDF3;
+  --color-hairline: #E2E6DF;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #F4F5F2;
+    color: #0B0D0F;
+    scroll-behavior: smooth;
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.pitch-glow-canvas {
+  background-image:
+    radial-gradient(circle at 50% 88%, rgba(196, 241, 53, 0.24) 0%, rgba(196, 241, 53, 0.08) 32%, transparent 62%);
+}
+
+/* Custom subtle scrollbars for horizontal bracket viewport */
+.bracket-scroll::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+
+.bracket-scroll::-webkit-scrollbar-track {
+  background: #EBEDE8;
+}
+
+.bracket-scroll::-webkit-scrollbar-thumb {
+  background: #BCC3B7;
+  border-radius: 4px;
+}
+
+.bracket-scroll::-webkit-scrollbar-thumb:hover {
+  background: #0B0D0F;
+}
