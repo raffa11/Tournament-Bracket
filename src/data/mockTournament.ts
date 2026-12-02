@@ -4,6 +4,7 @@ import type {
   Participant,
   TournamentConfig,
 } from '../types/tournament';
+import { sanitizeSafeMediaUrl } from '../utils/tournament';
 
 export const HERO_STADIUM_IMAGE =
   '/src/assets/images/hero_esports_stadium_1796109620505.jpg';
@@ -14,18 +15,42 @@ export const TROPHY_CREST_IMAGE =
 export const DAYLIGHT_TROPHY_IMAGE =
   '/src/assets/images/trophy_daylight_editorial_1796125654089.jpg';
 
+export const TOURNAMENT_PAYMENT_CHANNELS = {
+  gopay: {
+    id: 'gopay' as const,
+    label: 'GoPay',
+    phoneNumber: '083139524955',
+    accountName: 'Muhammad Raffa Al Farizzi',
+  },
+  qris: {
+    id: 'qris' as const,
+    label: 'QRIS',
+    merchantName: 'Ruang Gaming',
+    imageUrl: sanitizeSafeMediaUrl(import.meta.env.VITE_QRIS_IMAGE_URL || ''),
+  },
+} as const;
+
+export const TOURNAMENT_VENUE = {
+  name: 'Venue Ruang Gaming',
+  placeName: 'Rental PS 5 Ruang Gaming n Co',
+  scheduleLabel: 'Minggu, 20 Desember 2026',
+  shortDateLabel: 'Minggu, 20 Des 2026',
+  mapsEmbedUrl:
+    'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3965.8548565416445!2d106.83573437455733!3d-6.282803493706199!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2e69f34b28c9a8dd%3A0x5d88b944aef9d4a8!2sRental%20PS%205%20Ruang%20Gaming%20n%20Co!5e0!3m2!1sen!2sid!4v1796209411019!5m2!1sen!2sid',
+} as const;
+
 export const INITIAL_TOURNAMENT_CONFIG: TournamentConfig = {
   id: 'efootball-ruang-gaming',
   name: 'Efootball Tournament By Ruang Gaming',
   subtitle: 'Kompetisi eFootball Sistem Gugur Resmi',
   description:
-    'Turnamen 1v1 eFootball resmi yang diselenggarakan oleh Ruang Gaming. Menggunakan format sistem gugur (Single Elimination) dengan timer manajemen pertandingan terpantau, verifikasi peserta resmi, dan pembaruan bagan pertandingan langsung.',
+    'Turnamen 1v1 eFootball resmi yang diselenggarakan secara offline di Venue Ruang Gaming pada Minggu, 20 Desember 2026. Menggunakan format sistem gugur (Single Elimination) dengan timer manajemen pertandingan terpantau dan pembaruan bagan langsung.',
   format: 'Single Elimination',
   maxParticipants: 16,
-  entryFeeIdr: 50000,
+  entryFeeIdr: 30000,
   registrationOpenAt: '2026-12-01T09:00:00+07:00',
-  registrationCloseAt: '2026-12-10T23:59:00+07:00',
-  tournamentStartAt: '2026-12-12T19:00:00+07:00',
+  registrationCloseAt: '2026-12-19T23:59:00+07:00',
+  tournamentStartAt: '2026-12-20T09:00:00+07:00',
   timezone: 'Asia/Jakarta',
   isPublic: true,
   championId: null,

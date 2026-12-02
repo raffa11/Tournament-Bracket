@@ -16,6 +16,7 @@ import {
   adminDeleteParticipant,
   adminUpdateParticipant,
   adminUpdateParticipantStatus,
+  adminUpdatePaymentStatus,
   fetchAdminDashboardData,
   fetchPublicTournamentSnapshot,
   isSupabaseConfigured,
@@ -40,6 +41,7 @@ import type {
   AdminParticipantInput,
   BracketMatch,
   Participant,
+  PaymentRecord,
   PublicPage,
   RegistrationFormInput,
   RegistrationStatus,
@@ -61,6 +63,8 @@ import {
   generateRegistrationId,
   normalizeBracketPreset,
   normalizeWhatsappNumber,
+  sanitizeSafeMediaUrl,
+  validatePaymentStepInput,
   validateRegistrationInput,
   type BracketCapacityPreset,
 } from './utils/tournament';
@@ -76,6 +80,7 @@ function TournamentShell() {
   const [publicPage, setPublicPage] = useState<PublicPage>(initialRoute.publicPage);
   const [config, setConfig] = useState<TournamentConfig>(INITIAL_TOURNAMENT_CONFIG);
   const [participants, setParticipants] = useState<Participant[]>(INITIAL_PARTICIPANTS);
+  const [paymentRecords, setPaymentRecords] = useState<PaymentRecord[]>([]);
   const [matches, setMatches] = useState<BracketMatch[]>(INITIAL_BRACKET_MATCHES);
   const [logs, setLogs] = useState<ActivityLogEntry[]>(INITIAL_ACTIVITY_LOGS);
   const { profile, accessStatus, signOut } = useAuth();
@@ -113,9 +118,14 @@ function TournamentShell() {
     if (!isSupabaseConfigured || accessStatus !== 'authorized') return;
     const {
       participants: adminParticipants,
+      paymentRecords: adminPayments,
       logs: adminLogs,
       matches: dbMatches,
     } = await fetchAdminDashboardData(config.id, config.timezone);
+
+    if (adminPayments) {
+      setPaymentRecords(adminPayments);
+    }
 
     if (adminParticipants) {
       setParticipants(adminParticipants);
@@ -151,6 +161,7 @@ function TournamentShell() {
             setConfig((prev) => ({ ...prev, championId: null }));
           }
           const refreshed = await fetchAdminDashboardData(config.id, config.timezone);
+          if (refreshed.paymentRecords) setPaymentRecords(refreshed.paymentRecords);
           if (refreshed.logs) setLogs(refreshed.logs);
           return;
         }
@@ -334,9 +345,26 @@ function TournamentShell() {
       return { ok: false, fieldErrors: validation.errors };
     }
 
+    const paymentValidation = validatePaymentStepInput({
+      paymentMethod: input.paymentMethod,
+      payerAccountName: input.payerAccountName,
+      paymentProofFile: input.paymentProofFile ?? null,
+    });
+    if (!paymentValidation.valid) {
+      return {
+        ok: false,
+        fieldErrors: paymentValidation.errors,
+        error:
+          paymentValidation.errors.paymentMethod ||
+          paymentValidation.errors.paymentProofFile ||
+          paymentValidation.errors.payerAccountName,
+      };
+    }
+
     const registrationId = generateRegistrationId(participants);
+    const participantId = `p-${Date.now()}`;
     const created: Participant = {
-      id: `p-${Date.now()}`,
+      id: participantId,
       registrationId,
       fullName: input.fullName.trim(),
       efootballUsername: input.efootballUsername.trim(),
@@ -350,18 +378,44 @@ function TournamentShell() {
       agreedToRules: true,
     };
 
+    const proofFile = input.paymentProofFile!;
+    const localBlobUrl = sanitizeSafeMediaUrl(URL.createObjectURL(proofFile), {
+      allowBlob: true,
+    });
+    const createdPayment: PaymentRecord = {
+      id: `pay-${Date.now()}`,
+      participantId,
+      registrationId,
+      participantName: created.fullName,
+      efootballUsername: created.efootballUsername,
+      whatsappNumber: created.whatsappNumber,
+      participantStatus: 'Pending',
+      paymentMethod: input.paymentMethod!,
+      provider: 'manual',
+      amountIdr: config.entryFeeIdr,
+      status: 'Pending',
+      payerAccountName: input.payerAccountName?.trim() || null,
+      proofStoragePath: null,
+      proofFileName: proofFile.name,
+      proofMimeType: proofFile.type,
+      proofFileSize: proofFile.size,
+      proofPreviewUrl: localBlobUrl,
+      createdAt: new Date().toISOString(),
+    };
+
     setParticipants((prev) => [created, ...prev]);
+    setPaymentRecords((prev) => [createdPayment, ...prev]);
     setLogs((prev) => [
       {
         id: `log-${Date.now()}`,
         timestamp: 'Baru saja',
         actor: 'Portal Publik',
         category: 'Registration',
-        action: `Pendaftaran peserta baru diterima: ${created.fullName} (${created.registrationId}).`,
+        action: `Pendaftaran & bukti pembayaran (${input.paymentMethod?.toUpperCase()}) diterima: ${created.fullName} (${created.registrationId}).`,
       },
       ...prev,
     ]);
-    return { ok: true, participant: created };
+    return { ok: true, participant: created, payment: createdPayment };
   };
 
   const syncLocalBracket = useCallback(
@@ -1088,16 +1142,95 @@ function TournamentShell() {
     return { ok: true };
   };
 
+  const handleUpdatePaymentStatus = async (params: {
+    payment: PaymentRecord;
+    nextStatus: 'Verified' | 'Failed' | 'Pending';
+    confirmParticipant?: boolean;
+    notes?: string;
+  }): Promise<AdminMutationResult> => {
+    const shouldConfirm =
+      Boolean(params.confirmParticipant) &&
+      params.nextStatus === 'Verified' &&
+      params.payment.participantStatus !== 'Confirmed';
+
+    if (isSupabaseConfigured) {
+      const res = await adminUpdatePaymentStatus({
+        tournamentId: config.id,
+        payment: params.payment,
+        nextStatus: params.nextStatus,
+        confirmParticipant: shouldConfirm,
+        notes: params.notes,
+        adminProfile: profile,
+      });
+      if (!res.ok) return res;
+
+      if (shouldConfirm) {
+        const nextRoster = participants.map((p) =>
+          p.id === params.payment.participantId
+            ? { ...p, status: 'Confirmed' as const, paymentStatus: 'Verified' as const }
+            : p
+        );
+        await syncRemoteBracket(nextRoster, false);
+      } else {
+        await refreshAdminData();
+      }
+      return { ok: true };
+    }
+
+    const nextParticipants = participants.map((p) => {
+      if (p.id !== params.payment.participantId) return p;
+      return {
+        ...p,
+        ...(shouldConfirm ? { status: 'Confirmed' as const } : {}),
+        paymentStatus:
+          params.nextStatus === 'Verified'
+            ? ('Verified' as const)
+            : ('Pending' as const),
+      };
+    });
+
+    setParticipants(nextParticipants);
+    setPaymentRecords((prev) =>
+      prev.map((rec) =>
+        rec.id === params.payment.id
+          ? {
+              ...rec,
+              status: params.nextStatus,
+              participantStatus: shouldConfirm ? 'Confirmed' : rec.participantStatus,
+              notes: params.notes ?? rec.notes,
+              paidAt: params.nextStatus === 'Verified' ? new Date().toISOString() : null,
+            }
+          : rec
+      )
+    );
+    setLogs((prev) => [
+      {
+        id: `log-pay-${Date.now()}`,
+        timestamp: 'Baru saja',
+        actor: 'Panel Admin',
+        category: 'Payment',
+        action: `Bukti pembayaran ${params.payment.registrationId} (${params.payment.participantName}) diubah menjadi ${params.nextStatus}.`,
+      },
+      ...prev,
+    ]);
+    if (shouldConfirm) {
+      syncLocalBracket(nextParticipants, false);
+    }
+    return { ok: true };
+  };
+
   if (environment === 'admin') {
     return (
       <ProtectedAdminRoute onBackToPublic={() => navigatePublic('home')}>
         <AdminDashboard
           config={config}
           participants={participants}
+          paymentRecords={paymentRecords}
           matches={syncedMatches}
           logs={logs}
           adminProfile={profile}
           onUpdateParticipantStatus={handleUpdateParticipantStatus}
+          onUpdatePaymentStatus={handleUpdatePaymentStatus}
           onCreateParticipant={handleCreateParticipant}
           onUpdateParticipant={handleUpdateParticipant}
           onDeleteParticipant={handleDeleteParticipant}
@@ -1112,6 +1245,7 @@ function TournamentShell() {
           onSignOut={async () => {
             await signOut();
             setLogs([]);
+            setPaymentRecords([]);
             await refreshPublicData();
           }}
           onExitAdmin={() => navigatePublic('home')}

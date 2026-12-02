@@ -1,5 +1,7 @@
 import {
   ArrowLeftRight,
+  ChevronLeft,
+  ChevronRight,
   GripVertical,
   Lock,
   Pencil,
@@ -11,7 +13,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type DragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import type {
   ActivityLogEntry,
   AdminMutationResult,
@@ -86,6 +88,30 @@ export function AdminBracketEditor({
   const [selectedSource, setSelectedSource] = useState<DragPayload | null>(null);
   const [editingMatch, setEditingMatch] = useState<BracketMatch | null>(null);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
+  const canvasScrollRef = useRef<HTMLDivElement | null>(null);
+  const roundColHeaderRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  const scrollAdminCanvasToRound = (rIdx: number) => {
+    const container = canvasScrollRef.current;
+    const header = roundColHeaderRefs.current[rIdx];
+    if (!container || !header) return;
+    const containerRect = container.getBoundingClientRect();
+    const headerRect = header.getBoundingClientRect();
+    container.scrollTo({
+      left: Math.max(0, container.scrollLeft + (headerRect.left - containerRect.left) - 16),
+      behavior: 'smooth',
+    });
+  };
+
+  const scrollAdminCanvasBy = (direction: 'left' | 'right') => {
+    const container = canvasScrollRef.current;
+    if (!container) return;
+    const step = Math.max(240, Math.round(container.clientWidth * 0.72));
+    container.scrollBy({
+      left: direction === 'right' ? step : -step,
+      behavior: 'smooth',
+    });
+  };
 
   useEffect(() => {
     if (!resetDialogOpen) return;
@@ -911,32 +937,72 @@ export function AdminBracketEditor({
               </p>
             </div>
           ) : (
-            <div className="bracket-scroll mt-4 overflow-x-auto rounded-lg bg-[#EFECE4]/60 p-4">
-              <div
-                style={{
-                  minWidth: `${Math.max(1, rounds.length) * 280}px`,
-                }}
-              >
-                <div
-                  className="mb-4 grid gap-8"
-                  style={{
-                    gridTemplateColumns: `repeat(${rounds.length}, minmax(250px, 1fr))`,
-                  }}
-                >
-                  {rounds.map((round) => (
-                    <div
-                      key={`header-${round.roundIndex}`}
-                      className="border-b-2 border-[#0F1115] pb-2"
+            <>
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <div className="bracket-scroll flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5">
+                  {rounds.map((round, rIdx) => (
+                    <button
+                      key={`jump-${round.roundIndex}`}
+                      type="button"
+                      onClick={() => scrollAdminCanvasToRound(rIdx)}
+                      className="shrink-0 whitespace-nowrap rounded-full border border-[#DDD9CE] bg-[#F7F6F1] px-2.5 py-1 text-[11px] font-semibold text-[#0F1115] transition-colors hover:border-[#0F1115] hover:bg-[#0F1115] hover:text-white"
                     >
-                      <p className="font-display text-lg font-bold text-[#0F1115] uppercase">
-                        {round.roundName}
-                      </p>
-                      <p className="text-[11px] text-[#525866]">
-                        {round.matches.length} Pertandingan
-                      </p>
-                    </div>
+                      {round.roundName}
+                    </button>
                   ))}
                 </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => scrollAdminCanvasBy('left')}
+                    aria-label="Geser kanvas bracket ke kiri"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#DDD9CE] bg-[#F7F6F1] text-[#0F1115] hover:border-[#0F1115]"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollAdminCanvasBy('right')}
+                    aria-label="Geser kanvas bracket ke kanan"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#DDD9CE] bg-[#F7F6F1] text-[#0F1115] hover:border-[#0F1115]"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <div
+                ref={canvasScrollRef}
+                className="bracket-scroll mt-3 snap-x snap-proximity overflow-x-auto overscroll-x-contain rounded-lg bg-[#EFECE4]/60 p-4"
+              >
+                <div
+                  style={{
+                    minWidth: `${Math.max(1, rounds.length) * 280}px`,
+                  }}
+                >
+                  <div
+                    className="mb-4 grid gap-8"
+                    style={{
+                      gridTemplateColumns: `repeat(${rounds.length}, minmax(250px, 1fr))`,
+                    }}
+                  >
+                    {rounds.map((round, rIdx) => (
+                      <div
+                        key={`header-${round.roundIndex}`}
+                        ref={(el) => {
+                          roundColHeaderRefs.current[rIdx] = el;
+                        }}
+                        className="snap-start border-b-2 border-[#0F1115] pb-2"
+                      >
+                        <p className="font-display text-lg font-bold text-[#0F1115] uppercase">
+                          {round.roundName}
+                        </p>
+                        <p className="text-[11px] text-[#525866]">
+                          {round.matches.length} Pertandingan
+                        </p>
+                      </div>
+                    ))}
+                  </div>
 
                 <div
                   className="grid gap-8"
@@ -1042,6 +1108,7 @@ export function AdminBracketEditor({
                 </div>
               </div>
             </div>
+            </>
           )}
         </div>
       </div>

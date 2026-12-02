@@ -84,6 +84,46 @@ export function formatIdr(amount: number): string {
 }
 
 /**
+ * Official tournament schedule and fee defaults.
+ */
+export const TOURNAMENT_OFFICIAL_START_AT = '2026-12-20T09:00:00+07:00';
+export const TOURNAMENT_ENTRY_FEE_IDR = 30000;
+
+/**
+ * Normalizes legacy initial seed values (Rp 50.000 and auto-generated pre-Dec-20
+ * start dates) into the current official fee (Rp 30.000) and schedule
+ * (Minggu, 20 Desember 2026).
+ */
+export function normalizeLegacyTournamentFields(fields: {
+  entryFeeIdr?: number | null;
+  tournamentStartAt?: string | null;
+}): {
+  entryFeeIdr: number;
+  tournamentStartAt: string;
+} {
+  const rawFee = fields.entryFeeIdr;
+  const entryFeeIdr =
+    rawFee === null || rawFee === undefined || rawFee === 50000
+      ? TOURNAMENT_ENTRY_FEE_IDR
+      : Math.max(0, rawFee);
+
+  const rawStart = fields.tournamentStartAt;
+  const parsedStart = rawStart ? new Date(rawStart) : null;
+  const isOfficialDay =
+    parsedStart &&
+    !Number.isNaN(parsedStart.getTime()) &&
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(
+      parsedStart
+    ) === '2026-12-20';
+
+  const tournamentStartAt = isOfficialDay && rawStart
+    ? rawStart
+    : TOURNAMENT_OFFICIAL_START_AT;
+
+  return { entryFeeIdr, tournamentStartAt };
+}
+
+/**
  * Formats ISO date string into clean Indonesian short date (e.g., "10 Des 2026").
  */
 export function formatIndonesianDate(
@@ -97,6 +137,26 @@ export function formatIndonesianDate(
   return new Intl.DateTimeFormat('id-ID', {
     day: 'numeric',
     month: 'short',
+    year: 'numeric',
+    timeZone,
+  }).format(parsed);
+}
+
+/**
+ * Formats ISO date string into full Indonesian weekday date (e.g., "Minggu, 20 Desember 2026").
+ */
+export function formatIndonesianFullDate(
+  isoString: string,
+  timeZone = 'Asia/Jakarta'
+): string {
+  const parsed = new Date(isoString);
+  if (Number.isNaN(parsed.getTime())) {
+    return 'Minggu, 20 Desember 2026';
+  }
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
     year: 'numeric',
     timeZone,
   }).format(parsed);
@@ -303,6 +363,121 @@ export function filterParticipants<
 
     return false;
   });
+}
+
+export const ALLOWED_PAYMENT_PROOF_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+] as const;
+
+export const MAX_PAYMENT_PROOF_BYTES = 5 * 1024 * 1024; // 5 MB
+
+/**
+ * Validates URLs rendered in <img src> or <a href> so only http(s), root-relative paths,
+ * or browser-generated blob URLs are accepted (blocks javascript: and data:).
+ */
+export function sanitizeSafeMediaUrl(
+  rawUrl?: string | null,
+  options?: { allowBlob?: boolean }
+): string | null {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return trimmed;
+  }
+  if (options?.allowBlob && trimmed.startsWith('blob:')) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Validates step-2 payment fields: payment method (GoPay / QRIS) and image proof file.
+ */
+export function validatePaymentStepInput(input: {
+  paymentMethod?: string | null;
+  payerAccountName?: string | null;
+  paymentProofFile?: { name: string; type: string; size: number } | null;
+}): {
+  valid: boolean;
+  errors: Partial<
+    Record<'paymentMethod' | 'payerAccountName' | 'paymentProofFile', string>
+  >;
+} {
+  const errors: Partial<
+    Record<'paymentMethod' | 'payerAccountName' | 'paymentProofFile', string>
+  > = {};
+
+  if (input.paymentMethod !== 'gopay' && input.paymentMethod !== 'qris') {
+    errors.paymentMethod = 'Pilih metode pembayaran GoPay atau QRIS terlebih dahulu.';
+  }
+
+  const payerName = (input.payerAccountName || '').trim();
+  if (payerName.length > 80) {
+    errors.payerAccountName = 'Nama pengirim maksimal 80 karakter.';
+  }
+
+  const file = input.paymentProofFile;
+  if (!file) {
+    errors.paymentProofFile = 'Unggah foto atau screenshot bukti pembayaran terlebih dahulu.';
+  } else {
+    const allowed = ALLOWED_PAYMENT_PROOF_MIME_TYPES as readonly string[];
+    if (!allowed.includes(file.type)) {
+      errors.paymentProofFile =
+        'Format bukti pembayaran harus berupa gambar JPG, PNG, atau WEBP.';
+    } else if (file.size <= 0) {
+      errors.paymentProofFile = 'File bukti pembayaran kosong atau rusak.';
+    } else if (file.size > MAX_PAYMENT_PROOF_BYTES) {
+      errors.paymentProofFile = 'Ukuran file bukti pembayaran maksimal 5 MB.';
+    }
+  }
+
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+  };
+}
+
+/**
+ * Builds a collision-free, traversal-safe storage path inside `registrations/`.
+ */
+export function buildPaymentProofStoragePath(params: {
+  tournamentId: string;
+  registrationId: string;
+  mimeType: string;
+  uniqueId?: string;
+}): string {
+  const safeTournament =
+    params.tournamentId.replace(/[^a-zA-Z0-9_-]/g, '') || 'tournament';
+  const safeRegId =
+    params.registrationId.replace(/[^a-zA-Z0-9_-]/g, '') || 'REG';
+  const ext =
+    params.mimeType === 'image/png'
+      ? 'png'
+      : params.mimeType === 'image/webp'
+        ? 'webp'
+        : 'jpg';
+  const suffix = (params.uniqueId || String(Date.now())).replace(
+    /[^a-zA-Z0-9_-]/g,
+    ''
+  );
+  return `registrations/${safeTournament}/${safeRegId}-${suffix}.${ext}`;
+}
+
+export function formatFileSizeLabel(bytes?: number | null): string {
+  if (!bytes || bytes <= 0) return '—';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 /**

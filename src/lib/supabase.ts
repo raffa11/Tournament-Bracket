@@ -7,6 +7,9 @@ import type {
   BracketMatch,
   BracketPlayerSlot,
   Participant,
+  PaymentMethod,
+  PaymentProofStatus,
+  PaymentRecord,
   RegistrationFormInput,
   RegistrationStatus,
   RegistrationSubmitResult,
@@ -15,9 +18,13 @@ import type {
 } from '../types/tournament';
 import { generateSingleEliminationBracket } from '../utils/bracket';
 import {
+  buildPaymentProofStoragePath,
   generateRegistrationId,
   mapSupabaseRegistrationError,
+  normalizeLegacyTournamentFields,
   normalizeWhatsappNumber,
+  sanitizeSafeMediaUrl,
+  validatePaymentStepInput,
   validateRegistrationInput,
 } from '../utils/tournament';
 import { getStageDurationSeconds, TIMER_STAGE_LABELS } from '../utils/realtime';
@@ -106,8 +113,21 @@ interface DbAdminParticipantRow extends DbPublicParticipantRow {
 }
 
 interface DbPaymentRow {
+  id?: string;
   participant_id: string;
-  status: 'Pending' | 'Verified' | 'Manual' | 'Failed' | 'Expired' | 'Refunded';
+  registration_id?: string;
+  provider?: 'manual' | 'midtrans' | 'xendit';
+  payment_method?: PaymentMethod | null;
+  amount_idr?: number;
+  status: PaymentProofStatus;
+  payer_account_name?: string | null;
+  proof_storage_path?: string | null;
+  proof_file_name?: string | null;
+  proof_mime_type?: string | null;
+  proof_file_size?: number | null;
+  notes?: string | null;
+  paid_at?: string | null;
+  created_at?: string;
 }
 
 interface DbActivityLogRow {
@@ -424,6 +444,11 @@ export async function fetchPublicTournamentSnapshot(): Promise<{
       ? row.tournament_settings[0]
       : row.tournament_settings;
 
+    const normalizedFields = normalizeLegacyTournamentFields({
+      entryFeeIdr: row.entry_fee_idr,
+      tournamentStartAt: row.tournament_start_at,
+    });
+
     const config: Partial<TournamentConfig> = {
       id: row.id,
       name: row.name,
@@ -431,10 +456,10 @@ export async function fetchPublicTournamentSnapshot(): Promise<{
       description: row.description,
       format: row.format,
       maxParticipants: row.max_participants,
-      entryFeeIdr: row.entry_fee_idr,
+      entryFeeIdr: normalizedFields.entryFeeIdr,
       registrationOpenAt: row.registration_open_at,
       registrationCloseAt: row.registration_close_at,
-      tournamentStartAt: row.tournament_start_at,
+      tournamentStartAt: normalizedFields.tournamentStartAt,
       timezone: row.timezone,
       isPublic: row.is_public,
       registrationOpen: settings?.registration_open ?? true,
@@ -509,9 +534,26 @@ export async function submitPublicRegistration(params: {
     { requireRulesAgreement: true }
   );
 
-  if (!validation.valid) {
-    return { ok: false, fieldErrors: validation.errors };
+  const paymentValidation = validatePaymentStepInput({
+    paymentMethod: params.input.paymentMethod,
+    payerAccountName: params.input.payerAccountName,
+    paymentProofFile: params.input.paymentProofFile ?? null,
+  });
+
+  if (!paymentValidation.valid) {
+    return {
+      ok: false,
+      fieldErrors: paymentValidation.errors,
+      error:
+        paymentValidation.errors.paymentMethod ||
+        paymentValidation.errors.paymentProofFile ||
+        paymentValidation.errors.payerAccountName,
+    };
   }
+
+  const paymentMethod = params.input.paymentMethod!;
+  const proofFile = params.input.paymentProofFile!;
+  const payerAccountName = params.input.payerAccountName?.trim() || null;
 
   if (!supabase) {
     return {
@@ -533,7 +575,7 @@ export async function submitPublicRegistration(params: {
     const [{ data: tournamentMeta }, { data: publicRows }] = await Promise.all([
       supabase
         .from('tournaments')
-        .select('max_participants, tournament_settings(registration_open)')
+        .select('max_participants, entry_fee_idr, tournament_start_at, tournament_settings(registration_open)')
         .eq('id', tournamentUuid)
         .maybeSingle(),
       supabase
@@ -544,6 +586,8 @@ export async function submitPublicRegistration(params: {
 
     const typedMeta = tournamentMeta as unknown as {
       max_participants?: number;
+      entry_fee_idr?: number;
+      tournament_start_at?: string;
       tournament_settings?:
         | { registration_open?: boolean }
         | { registration_open?: boolean }[]
@@ -572,6 +616,11 @@ export async function submitPublicRegistration(params: {
       };
     }
 
+    const { entryFeeIdr: normalizedFee } = normalizeLegacyTournamentFields({
+      entryFeeIdr: typedMeta?.entry_fee_idr,
+      tournamentStartAt: typedMeta?.tournament_start_at,
+    });
+
     const seedIds = liveRows.map((r) => ({ registrationId: r.registration_id }));
     const cleanedFullName = params.input.fullName.trim();
     const cleanedUsername = params.input.efootballUsername.trim();
@@ -579,14 +628,43 @@ export async function submitPublicRegistration(params: {
     const cleanedEmail = params.input.email.trim().toLowerCase();
     const cleanedClub = params.input.clubName?.trim() || null;
 
+    const initialCandidateId = generateRegistrationId(
+      seedIds.length > 0 ? seedIds : params.existingParticipants,
+      0
+    );
+    const proofStoragePath = buildPaymentProofStoragePath({
+      tournamentId: tournamentUuid,
+      registrationId: initialCandidateId,
+      mimeType: proofFile.type,
+      uniqueId: crypto.randomUUID().slice(0, 8),
+    });
+
+    // Upload payment proof image first so failed storage setup never leaves orphan participants
+    const { error: uploadError } = await supabase.storage
+      .from('payment-proofs')
+      .upload(proofStoragePath, proofFile, {
+        contentType: proofFile.type,
+        upsert: false,
+      });
+
+    if (uploadError) {
+      return {
+        ok: false,
+        error:
+          'Gagal mengunggah bukti pembayaran ke penyimpanan Supabase. Pastikan migrasi 004_payment_proofs_storage.sql sudah dijalankan dan ukuran file maks. 5 MB.',
+      };
+    }
+
     for (let attempt = 0; attempt < 5; attempt++) {
       const candidateRegistrationId =
-        attempt < 4
-          ? generateRegistrationId(
-              seedIds.length > 0 ? seedIds : params.existingParticipants,
-              attempt
-            )
-          : `REG-RG26-${String(Date.now()).slice(-4)}${Math.floor(Math.random() * 90 + 10)}`;
+        attempt === 0
+          ? initialCandidateId
+          : attempt < 4
+            ? generateRegistrationId(
+                seedIds.length > 0 ? seedIds : params.existingParticipants,
+                attempt
+              )
+            : `REG-RG26-${String(Date.now()).slice(-4)}${Math.floor(Math.random() * 90 + 10)}`;
 
       const { error: insertError } = await supabase.from('participants').insert({
         tournament_id: tournamentUuid,
@@ -612,6 +690,31 @@ export async function submitPublicRegistration(params: {
           .maybeSingle();
 
         const typedView = viewRow as DbPublicParticipantRow | null;
+        const participantUuid = typedView?.id || crypto.randomUUID();
+
+        const { error: paymentInsertError } = await supabase.from('payments').insert({
+          tournament_id: tournamentUuid,
+          participant_id: participantUuid,
+          registration_id: candidateRegistrationId,
+          provider: 'manual',
+          payment_method: paymentMethod,
+          amount_idr: Math.max(0, normalizedFee),
+          status: 'Pending',
+          payer_account_name: payerAccountName,
+          proof_storage_path: proofStoragePath,
+          proof_file_name: proofFile.name.slice(0, 140),
+          proof_mime_type: proofFile.type,
+          proof_file_size: proofFile.size,
+        });
+
+        if (paymentInsertError) {
+          return {
+            ok: false,
+            error:
+              'Data peserta tersimpan, namun pencatatan bukti pembayaran ke tabel payments gagal. Pastikan migrasi SQL 004_payment_proofs_storage.sql sudah dijalankan.',
+          };
+        }
+
         const createdParticipant: Participant = typedView
           ? {
               id: typedView.id,
@@ -632,7 +735,7 @@ export async function submitPublicRegistration(params: {
               agreedToRules: true,
             }
           : {
-              id: crypto.randomUUID(),
+              id: participantUuid,
               registrationId: candidateRegistrationId,
               fullName: cleanedFullName,
               efootballUsername: cleanedUsername,
@@ -646,8 +749,31 @@ export async function submitPublicRegistration(params: {
               agreedToRules: true,
             };
 
+        const createdPayment: PaymentRecord = {
+          id: `pay-${participantUuid}`,
+          participantId: participantUuid,
+          registrationId: candidateRegistrationId,
+          participantName: cleanedFullName,
+          efootballUsername: cleanedUsername,
+          participantStatus: 'Pending',
+          paymentMethod,
+          provider: 'manual',
+          amountIdr: Math.max(0, normalizedFee),
+          status: 'Pending',
+          payerAccountName,
+          proofStoragePath,
+          proofFileName: proofFile.name.slice(0, 140),
+          proofMimeType: proofFile.type,
+          proofFileSize: proofFile.size,
+          createdAt: new Date().toISOString(),
+        };
+
         void broadcastTournamentUpdate(tournamentUuid, 'public_registration');
-        return { ok: true, participant: createdParticipant };
+        return {
+          ok: true,
+          participant: createdParticipant,
+          payment: createdPayment,
+        };
       }
 
       const mapped = mapSupabaseRegistrationError(insertError);
@@ -680,28 +806,30 @@ export async function submitPublicRegistration(params: {
 
 /**
  * Fetches full admin-only participant data (including private contacts),
- * payment status, and activity logs. Requires active admin session via RLS.
+ * payment proof records with signed storage URLs, and activity logs.
+ * Requires active admin session via RLS.
  */
 export async function fetchAdminDashboardData(
   tournamentId: string,
   timezone = 'Asia/Jakarta'
 ): Promise<{
   participants: Participant[] | null;
+  paymentRecords: PaymentRecord[] | null;
   logs: ActivityLogEntry[] | null;
   matches: BracketMatch[] | null;
   error?: string;
 }> {
   if (!supabase) {
-    return { participants: null, logs: null, matches: null };
+    return { participants: null, paymentRecords: null, logs: null, matches: null };
   }
 
   const tournamentUuid = await resolveTournamentUuid(tournamentId);
   if (!tournamentUuid) {
-    return { participants: null, logs: null, matches: null };
+    return { participants: null, paymentRecords: null, logs: null, matches: null };
   }
 
   try {
-    const [participantsRes, paymentsRes, logsRes] = await Promise.all([
+    const [participantsRes, extendedPaymentsRes, logsRes] = await Promise.all([
       supabase
         .from('participants')
         .select(
@@ -711,8 +839,11 @@ export async function fetchAdminDashboardData(
         .order('created_at', { ascending: false }),
       supabase
         .from('payments')
-        .select('participant_id, status')
-        .eq('tournament_id', tournamentUuid),
+        .select(
+          'id, participant_id, registration_id, provider, payment_method, amount_idr, status, payer_account_name, proof_storage_path, proof_file_name, proof_mime_type, proof_file_size, notes, paid_at, created_at'
+        )
+        .eq('tournament_id', tournamentUuid)
+        .order('created_at', { ascending: false }),
       supabase
         .from('tournament_activity_logs')
         .select('id, actor_label, category, action, created_at')
@@ -721,9 +852,25 @@ export async function fetchAdminDashboardData(
         .limit(100),
     ]);
 
+    let paymentRowsData: DbPaymentRow[] = [];
+    if (!extendedPaymentsRes.error && Array.isArray(extendedPaymentsRes.data)) {
+      paymentRowsData = extendedPaymentsRes.data as DbPaymentRow[];
+    } else if (extendedPaymentsRes.error) {
+      // Graceful fallback before 004_payment_proofs_storage.sql is applied
+      const fallbackPaymentsRes = await supabase
+        .from('payments')
+        .select('id, participant_id, registration_id, provider, amount_idr, status, paid_at, created_at')
+        .eq('tournament_id', tournamentUuid)
+        .order('created_at', { ascending: false });
+      if (Array.isArray(fallbackPaymentsRes.data)) {
+        paymentRowsData = fallbackPaymentsRes.data as DbPaymentRow[];
+      }
+    }
+
     if (participantsRes.error) {
       return {
         participants: null,
+        paymentRecords: null,
         logs: null,
         matches: null,
         error: 'Gagal memuat data peserta admin dari Supabase.',
@@ -731,8 +878,8 @@ export async function fetchAdminDashboardData(
     }
 
     const paymentMap = new Map<string, DbPaymentRow['status']>();
-    if (Array.isArray(paymentsRes.data)) {
-      for (const row of paymentsRes.data as DbPaymentRow[]) {
+    for (const row of paymentRowsData) {
+      if (!paymentMap.has(row.participant_id)) {
         paymentMap.set(row.participant_id, row.status);
       }
     }
@@ -755,6 +902,59 @@ export async function fetchAdminDashboardData(
       agreedToRules: p.agreed_to_rules,
     }));
 
+    const participantById = new Map(participants.map((p) => [p.id, p]));
+    const storagePaths = Array.from(
+      new Set(
+        paymentRowsData
+          .map((row) => row.proof_storage_path)
+          .filter((p): p is string => Boolean(p))
+      )
+    );
+
+    const signedUrlMap = new Map<string, string>();
+    if (storagePaths.length > 0) {
+      const { data: signedData } = await supabase.storage
+        .from('payment-proofs')
+        .createSignedUrls(storagePaths, 3600);
+      if (Array.isArray(signedData)) {
+        for (const item of signedData) {
+          const safeUrl = sanitizeSafeMediaUrl(item.signedUrl);
+          if (item.path && safeUrl) {
+            signedUrlMap.set(item.path, safeUrl);
+          }
+        }
+      }
+    }
+
+    const paymentRecords: PaymentRecord[] = paymentRowsData.map((row) => {
+      const owner = participantById.get(row.participant_id);
+      const previewUrl = row.proof_storage_path
+        ? signedUrlMap.get(row.proof_storage_path) ?? null
+        : null;
+      return {
+        id: row.id || `pay-${row.participant_id}`,
+        participantId: row.participant_id,
+        registrationId: row.registration_id || owner?.registrationId || '—',
+        participantName: owner?.fullName || 'Peserta Terdaftar',
+        efootballUsername: owner?.efootballUsername || '—',
+        whatsappNumber: owner?.whatsappNumber,
+        participantStatus: owner?.status || 'Pending',
+        paymentMethod: row.payment_method || 'manual',
+        provider: row.provider || 'manual',
+        amountIdr: row.amount_idr ?? 30000,
+        status: row.status,
+        payerAccountName: row.payer_account_name ?? null,
+        proofStoragePath: row.proof_storage_path ?? null,
+        proofFileName: row.proof_file_name ?? null,
+        proofMimeType: row.proof_mime_type ?? null,
+        proofFileSize: row.proof_file_size ?? null,
+        proofPreviewUrl: previewUrl,
+        notes: row.notes ?? null,
+        paidAt: row.paid_at ?? null,
+        createdAt: row.created_at || new Date().toISOString(),
+      };
+    });
+
     const logs: ActivityLogEntry[] | null = Array.isArray(logsRes.data)
       ? (logsRes.data as DbActivityLogRow[]).map((log) => ({
           id: log.id,
@@ -771,10 +971,11 @@ export async function fetchAdminDashboardData(
       timezone
     );
 
-    return { participants, logs, matches };
+    return { participants, paymentRecords, logs, matches };
   } catch {
     return {
       participants: null,
+      paymentRecords: null,
       logs: null,
       matches: null,
       error: 'Terjadi kesalahan saat menyinkronkan data admin.',
@@ -1941,6 +2142,97 @@ export async function saveTournamentSettingsToSupabase(params: {
     };
   }
 }
+
+export async function adminUpdatePaymentStatus(params: {
+  tournamentId: string;
+  payment: PaymentRecord;
+  nextStatus: 'Verified' | 'Failed' | 'Pending';
+  confirmParticipant?: boolean;
+  notes?: string;
+  adminProfile: AdminProfile | null;
+}): Promise<AdminMutationResult> {
+  if (!supabase) return { ok: true };
+
+  const tournamentUuid = await resolveTournamentUuid(params.tournamentId);
+  if (!tournamentUuid) {
+    return { ok: false, error: 'Turnamen tidak ditemukan di database.' };
+  }
+
+  try {
+    const nowIso = new Date().toISOString();
+    const { error: payError } = await supabase
+      .from('payments')
+      .update({
+        status: params.nextStatus,
+        paid_at: params.nextStatus === 'Verified' ? nowIso : null,
+        verified_by: params.adminProfile?.id ?? null,
+        ...(params.notes !== undefined ? { notes: params.notes.trim() || null } : {}),
+      })
+      .eq('id', params.payment.id)
+      .eq('tournament_id', tournamentUuid);
+
+    if (payError) {
+      return {
+        ok: false,
+        error: 'Gagal memperbarui status bukti pembayaran di database.',
+      };
+    }
+
+    if (
+      params.nextStatus === 'Verified' &&
+      params.confirmParticipant &&
+      params.payment.participantStatus !== 'Confirmed'
+    ) {
+      await supabase
+        .from('participants')
+        .update({ status: 'Confirmed' })
+        .eq('id', params.payment.participantId)
+        .eq('tournament_id', tournamentUuid);
+
+      await supabase.from('registrations').upsert(
+        {
+          tournament_id: tournamentUuid,
+          participant_id: params.payment.participantId,
+          registration_code: params.payment.registrationId,
+          status: 'Confirmed',
+          reviewed_by: params.adminProfile?.id ?? null,
+          reviewed_at: nowIso,
+        },
+        { onConflict: 'participant_id' }
+      );
+    }
+
+    const actionLabel =
+      params.nextStatus === 'Verified'
+        ? params.confirmParticipant
+          ? `Bukti pembayaran ${params.payment.registrationId} (${params.payment.participantName}) diverifikasi dan peserta dikonfirmasi.`
+          : `Bukti pembayaran ${params.payment.registrationId} (${params.payment.participantName}) diverifikasi lunas.`
+        : params.nextStatus === 'Failed'
+          ? `Bukti pembayaran ${params.payment.registrationId} (${params.payment.participantName}) ditolak oleh admin.`
+          : `Status bukti pembayaran ${params.payment.registrationId} dikembalikan ke Pending.`;
+
+    await insertAdminActivityLog({
+      tournamentUuid,
+      adminProfile: params.adminProfile,
+      category: 'Payment',
+      action: actionLabel,
+      metadata: {
+        paymentId: params.payment.id,
+        participantId: params.payment.participantId,
+        nextStatus: params.nextStatus,
+      },
+    });
+
+    void broadcastTournamentUpdate(tournamentUuid, 'payment_updated');
+    return { ok: true };
+  } catch {
+    return {
+      ok: false,
+      error: 'Terjadi gangguan koneksi saat memperbarui status pembayaran.',
+    };
+  }
+}
+
 
 
 

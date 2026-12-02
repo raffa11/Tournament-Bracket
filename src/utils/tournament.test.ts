@@ -1,14 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildPaymentProofStoragePath,
   computeBracketStructure,
   filterParticipants,
   formatCountdown,
+  formatIdr,
   formatIndonesianDate,
+  formatIndonesianFullDate,
   generateRegistrationId,
   mapSupabaseRegistrationError,
+  MAX_PAYMENT_PROOF_BYTES,
+  normalizeLegacyTournamentFields,
   normalizeWhatsappNumber,
+  sanitizeSafeMediaUrl,
   toPublicParticipantView,
+  validatePaymentStepInput,
   validateRegistrationInput,
 } from './tournament';
 import type { Participant } from '../types/tournament';
@@ -186,4 +193,81 @@ test('formatIndonesianDate formats valid dates cleanly', () => {
   const formatted = formatIndonesianDate('2026-12-10T23:59:00+07:00', 'Asia/Jakarta');
   assert.ok(formatted.includes('2026'));
   assert.ok(formatted.includes('10'));
+});
+
+test('formatIndonesianFullDate and normalizeLegacyTournamentFields enforce Rp 30.000 and Sunday 20 Dec 2026', () => {
+  const full = formatIndonesianFullDate('2026-12-20T09:00:00+07:00', 'Asia/Jakarta');
+  assert.equal(full, 'Minggu, 20 Desember 2026');
+  assert.equal(formatIdr(30000), 'Rp 30.000');
+
+  const normalized = normalizeLegacyTournamentFields({
+    entryFeeIdr: 50000,
+    tournamentStartAt: '2026-12-17T08:00:00Z',
+  });
+  assert.equal(normalized.entryFeeIdr, 30000);
+  assert.equal(normalized.tournamentStartAt, '2026-12-20T09:00:00+07:00');
+
+  const preservedCustom = normalizeLegacyTournamentFields({
+    entryFeeIdr: 25000,
+    tournamentStartAt: '2026-12-20T13:00:00+07:00',
+  });
+  assert.equal(preservedCustom.entryFeeIdr, 25000);
+  assert.equal(preservedCustom.tournamentStartAt, '2026-12-20T13:00:00+07:00');
+});
+
+test('validatePaymentStepInput accepts GoPay/QRIS with valid image proof and rejects invalid files', () => {
+  const missingAll = validatePaymentStepInput({});
+  assert.equal(missingAll.valid, false);
+  assert.ok(missingAll.errors.paymentMethod);
+  assert.ok(missingAll.errors.paymentProofFile);
+
+  const badType = validatePaymentStepInput({
+    paymentMethod: 'gopay',
+    paymentProofFile: { name: 'receipt.pdf', type: 'application/pdf', size: 1024 },
+  });
+  assert.equal(badType.valid, false);
+  assert.ok(badType.errors.paymentProofFile);
+
+  const tooLarge = validatePaymentStepInput({
+    paymentMethod: 'qris',
+    paymentProofFile: {
+      name: 'huge.png',
+      type: 'image/png',
+      size: MAX_PAYMENT_PROOF_BYTES + 1,
+    },
+  });
+  assert.equal(tooLarge.valid, false);
+  assert.ok(tooLarge.errors.paymentProofFile);
+
+  const valid = validatePaymentStepInput({
+    paymentMethod: 'gopay',
+    payerAccountName: 'Dimas Wijaya',
+    paymentProofFile: { name: 'bukti.jpg', type: 'image/jpeg', size: 245000 },
+  });
+  assert.equal(valid.valid, true);
+  assert.deepEqual(valid.errors, {});
+});
+
+test('buildPaymentProofStoragePath and sanitizeSafeMediaUrl block traversal and unsafe URL schemes', () => {
+  const path = buildPaymentProofStoragePath({
+    tournamentId: '../abc-123',
+    registrationId: 'REG-RG26-0009',
+    mimeType: 'image/png',
+    uniqueId: '170000',
+  });
+  assert.equal(path, 'registrations/abc-123/REG-RG26-0009-170000.png');
+  assert.equal(path.includes('..'), false);
+
+  assert.equal(sanitizeSafeMediaUrl('javascript:alert(1)'), null);
+  assert.equal(sanitizeSafeMediaUrl('data:text/html,<script>alert(1)</script>'), null);
+  assert.equal(sanitizeSafeMediaUrl('/assets/qris.png'), '/assets/qris.png');
+  assert.equal(
+    sanitizeSafeMediaUrl('https://example.supabase.co/storage/v1/object/sign/proof.png'),
+    'https://example.supabase.co/storage/v1/object/sign/proof.png'
+  );
+  assert.equal(sanitizeSafeMediaUrl('blob:http://localhost:3000/123'), null);
+  assert.equal(
+    sanitizeSafeMediaUrl('blob:http://localhost:3000/123', { allowBlob: true }),
+    'blob:http://localhost:3000/123'
+  );
 });

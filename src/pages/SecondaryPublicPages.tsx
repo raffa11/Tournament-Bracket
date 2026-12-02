@@ -1,6 +1,6 @@
-import { Search, Trophy, X } from 'lucide-react';
+import { Calendar, MapPin, Search, ShieldCheck, Trophy, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { TROPHY_CREST_IMAGE } from '../data/mockTournament';
+import { TOURNAMENT_VENUE, TROPHY_CREST_IMAGE } from '../data/mockTournament';
 import type {
   BracketMatch,
   Participant,
@@ -12,6 +12,7 @@ import {
   deriveChampionSummary,
   filterMatchHistory,
 } from '../utils/realtime';
+import { formatIdr, formatIndonesianFullDate } from '../utils/tournament';
 
 export function ResultsPage({
   matches,
@@ -344,7 +345,38 @@ export function RulesPage({
         Regulasi resmi dan standar durasi timer pertandingan untuk {config.name}.
       </p>
 
-      <div className="mt-8 divide-y divide-[#E2E6DF] rounded-3xl border border-[#E2E6DF] bg-white px-6">
+      <div className="mt-6 grid gap-4 rounded-3xl border border-[#E2E6DF] bg-white p-5 sm:grid-cols-3">
+        <div>
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#525A65]">
+            <Calendar className="h-3.5 w-3.5 text-[#15803D]" />
+            <span>Jadwal Pelaksanaan</span>
+          </div>
+          <p className="mt-1 text-sm font-bold text-[#0B0D0F]">
+            {formatIndonesianFullDate(config.tournamentStartAt, config.timezone)}
+          </p>
+        </div>
+        <div>
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#525A65]">
+            <MapPin className="h-3.5 w-3.5 text-[#15803D]" />
+            <span>Lokasi Venue</span>
+          </div>
+          <p className="mt-1 text-sm font-bold text-[#0B0D0F]">
+            {TOURNAMENT_VENUE.name}
+          </p>
+          <p className="text-xs text-[#525A65]">{TOURNAMENT_VENUE.placeName}</p>
+        </div>
+        <div>
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#525A65]">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#15803D]" />
+            <span>Biaya Pendaftaran</span>
+          </div>
+          <p className="font-mono-tabular mt-1 text-sm font-extrabold text-[#15803D]">
+            {formatIdr(config.entryFeeIdr)}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-6 divide-y divide-[#E2E6DF] rounded-3xl border border-[#E2E6DF] bg-white px-6">
         {config.rules.map((rule) => (
           <div key={rule.id} className="py-5">
             <h2 className="text-base font-bold text-[#0B0D0F]">{rule.title}</h2>

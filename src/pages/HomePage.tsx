@@ -1,7 +1,9 @@
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
   Calendar,
+  MapPin,
   ShieldCheck,
   Trophy,
   Users,
@@ -12,6 +14,7 @@ import {
   DAYLIGHT_STADIUM_IMAGE,
   DAYLIGHT_TROPHY_IMAGE,
   HERO_STADIUM_IMAGE,
+  TOURNAMENT_VENUE,
   TROPHY_CREST_IMAGE,
 } from '../data/mockTournament';
 import type {
@@ -27,7 +30,11 @@ import {
   getTimerStageLabel,
   selectSpotlightMatch,
 } from '../utils/realtime';
-import { formatCountdown, formatIdr } from '../utils/tournament';
+import {
+  formatCountdown,
+  formatIdr,
+  formatIndonesianFullDate,
+} from '../utils/tournament';
 
 interface HomePageProps {
   config: TournamentConfig;
@@ -156,10 +163,60 @@ export function HomePage({
     },
   ];
 
+  const officialScheduleLabel = formatIndonesianFullDate(
+    config.tournamentStartAt,
+    config.timezone
+  );
+
+  const scrollToVenueMaps = () => {
+    const mapsEl = document.getElementById('venue-maps');
+    if (mapsEl) {
+      mapsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   return (
     <div className="pb-14">
-      {/* Section 1: Dark Carbon Stadium Hero Frame */}
+      {/* Section 1: Notice Jadwal & Lokasi Venue + Dark Carbon Stadium Hero Frame */}
       <section className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8">
+        {/* Notice Awal Jadwal, Venue & Biaya Masuk dengan Tombol Langsung ke Maps */}
+        <div
+          aria-label="Informasi jadwal dan lokasi venue turnamen"
+          className="mb-4 flex flex-col gap-3 rounded-2xl border border-[#C4F135]/70 bg-[#0B0D0F] px-4 py-3.5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6"
+        >
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm">
+            <span className="inline-flex items-center gap-1.5 font-bold text-[#C4F135]">
+              <Calendar className="h-4 w-4 shrink-0" />
+              <span>{officialScheduleLabel}</span>
+            </span>
+            <span className="hidden text-white/25 sm:inline" aria-hidden="true">
+              |
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-medium text-white">
+              <MapPin className="h-4 w-4 shrink-0 text-[#C4F135]" />
+              <span>
+                {TOURNAMENT_VENUE.name} ({TOURNAMENT_VENUE.placeName})
+              </span>
+            </span>
+            <span className="hidden text-white/25 sm:inline" aria-hidden="true">
+              |
+            </span>
+            <span className="font-mono-tabular font-bold text-[#C4F135]">
+              HTM {formatIdr(config.entryFeeIdr)}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={scrollToVenueMaps}
+            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-[#C4F135] px-4 py-2 text-xs font-bold text-[#0B0D0F] transition-colors hover:bg-[#B5E322] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:text-sm"
+          >
+            <MapPin className="h-4 w-4 shrink-0" />
+            <span>Lihat Lokasi & Google Maps</span>
+            <ArrowDown className="h-3.5 w-3.5 shrink-0" />
+          </button>
+        </div>
+
         <div className="relative overflow-hidden rounded-3xl bg-[#0B0D0F] text-white">
           <img
             src={HERO_STADIUM_IMAGE}
@@ -626,17 +683,108 @@ export function HomePage({
                 {formatIdr(config.entryFeeIdr)}
               </p>
               <p className="mt-0.5 text-xs text-[#525A65]">
-                Verifikasi manual & payment gateway
+                Per peserta · Verifikasi resmi
               </p>
             </div>
 
             <div className="rounded-2xl bg-[#F4F5F2]/80 p-4">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#525A65]">
                 <Calendar className="h-4 w-4 text-[#0B0D0F]" />
-                <span>Jadwal & Waktu</span>
+                <span>Jadwal & Lokasi</span>
               </div>
-              <p className="mt-1.5 text-xl font-bold text-[#0B0D0F]">Fleksibel</p>
-              <p className="mt-0.5 text-xs text-[#525A65]">Diatur manual oleh admin</p>
+              <p className="mt-1.5 text-xl font-bold text-[#0B0D0F]">
+                {TOURNAMENT_VENUE.shortDateLabel}
+              </p>
+              <p className="mt-0.5 text-xs text-[#525A65]">
+                Offline · {TOURNAMENT_VENUE.name}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 3B: Venue Ruang Gaming & Embed Google Maps */}
+      <section
+        id="venue-maps"
+        className="mx-auto mt-12 max-w-7xl scroll-mt-24 px-4 sm:px-6 lg:px-8"
+      >
+        <div className="grid gap-8 rounded-3xl border border-[#E2E6DF] bg-white p-6 sm:p-10 lg:grid-cols-12 lg:items-center">
+          <div className="flex flex-col gap-5 lg:col-span-5">
+            <div>
+              <p className="text-xs font-bold tracking-widest text-[#15803D]">
+                LOKASI VENUE OFFLINE · GOOGLE MAPS
+              </p>
+              <h2 className="font-display mt-2 text-3xl font-extrabold tracking-tight text-[#0B0D0F] sm:text-4xl">
+                {TOURNAMENT_VENUE.name}
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-[#525A65]">
+                Seluruh pertandingan diselenggarakan secara langsung di{' '}
+                <strong className="text-[#0B0D0F]">
+                  {TOURNAMENT_VENUE.placeName}
+                </strong>
+                . Pastikan Anda hadir tepat waktu sesuai jadwal check-in panitia.
+              </p>
+            </div>
+
+            <dl className="divide-y divide-[#E2E6DF] border-y border-[#E2E6DF] text-sm">
+              <div className="flex items-start justify-between gap-4 py-3.5">
+                <dt className="flex items-center gap-2 text-[#525A65]">
+                  <Calendar className="h-4 w-4 shrink-0 text-[#15803D]" />
+                  <span>Hari & Tanggal</span>
+                </dt>
+                <dd className="text-right font-bold text-[#0B0D0F]">
+                  {officialScheduleLabel}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-4 py-3.5">
+                <dt className="flex items-center gap-2 text-[#525A65]">
+                  <MapPin className="h-4 w-4 shrink-0 text-[#15803D]" />
+                  <span>Lokasi Venue</span>
+                </dt>
+                <dd className="text-right font-semibold text-[#0B0D0F]">
+                  {TOURNAMENT_VENUE.placeName}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-4 py-3.5">
+                <dt className="flex items-center gap-2 text-[#525A65]">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-[#15803D]" />
+                  <span>Biaya Masuk</span>
+                </dt>
+                <dd className="font-mono-tabular text-right font-extrabold text-[#15803D]">
+                  {formatIdr(config.entryFeeIdr)}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => onNavigate('register')}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#C4F135] px-6 py-2.5 text-sm font-bold text-[#0B0D0F] transition-colors hover:bg-[#B5E322]"
+              >
+                <span>Daftar Sekarang · {formatIdr(config.entryFeeIdr)}</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('rules')}
+                className="inline-flex min-h-11 items-center rounded-full border border-[#0B0D0F] bg-white px-5 py-2.5 text-sm font-semibold text-[#0B0D0F] transition-colors hover:bg-[#0B0D0F] hover:text-white"
+              >
+                Peraturan Venue
+              </button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7">
+            <div className="overflow-hidden rounded-2xl border border-[#E2E6DF] bg-[#F4F5F2]">
+              <iframe
+                src={TOURNAMENT_VENUE.mapsEmbedUrl}
+                title="Peta Lokasi Venue Ruang Gaming - Rental PS 5 Ruang Gaming n Co"
+                className="block h-[340px] w-full border-0 sm:h-[450px]"
+                allowFullScreen
+                loading="lazy"
+                referrerPolicy="strict-origin-when-cross-origin"
+              />
             </div>
           </div>
         </div>

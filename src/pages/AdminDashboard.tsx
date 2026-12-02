@@ -26,6 +26,7 @@ import {
   AdminParticipantModal,
   DeleteParticipantDialog,
 } from '../components/AdminParticipantModal';
+import { AdminPaymentProofsPanel } from '../components/AdminPaymentProofsPanel';
 import type { MatchTimerControlAction } from '../lib/supabase';
 import type {
   ActivityLogEntry,
@@ -35,6 +36,7 @@ import type {
   AdminSection,
   BracketMatch,
   Participant,
+  PaymentRecord,
   RegistrationStatus,
   TournamentConfig,
 } from '../types/tournament';
@@ -50,6 +52,7 @@ import {
 interface AdminDashboardProps {
   config: TournamentConfig;
   participants: Participant[];
+  paymentRecords: PaymentRecord[];
   matches: BracketMatch[];
   logs: ActivityLogEntry[];
   adminProfile?: AdminProfile | null;
@@ -57,6 +60,12 @@ interface AdminDashboardProps {
     id: string,
     status: RegistrationStatus
   ) => Promise<AdminMutationResult> | AdminMutationResult;
+  onUpdatePaymentStatus: (params: {
+    payment: PaymentRecord;
+    nextStatus: 'Verified' | 'Failed' | 'Pending';
+    confirmParticipant?: boolean;
+    notes?: string;
+  }) => Promise<AdminMutationResult> | AdminMutationResult;
   onCreateParticipant: (
     payload: AdminParticipantInput
   ) => Promise<AdminMutationResult> | AdminMutationResult;
@@ -107,7 +116,7 @@ const ADMIN_NAV: {
   { id: 'registrations', label: 'Pendaftaran', icon: Users },
   { id: 'bracket', label: 'Manajemen Bracket', icon: GitBranch },
   { id: 'matches', label: 'Kontrol Pertandingan', icon: CalendarClock },
-  { id: 'payments', label: 'Pembayaran', icon: CreditCard },
+  { id: 'payments', label: 'Bukti Pembayaran', icon: CreditCard },
   { id: 'settings', label: 'Pengaturan', icon: Settings },
   { id: 'logs', label: 'Log Aktivitas', icon: Activity },
 ];
@@ -115,10 +124,12 @@ const ADMIN_NAV: {
 export function AdminDashboard({
   config,
   participants,
+  paymentRecords,
   matches,
   logs,
   adminProfile,
   onUpdateParticipantStatus,
+  onUpdatePaymentStatus,
   onCreateParticipant,
   onUpdateParticipant,
   onDeleteParticipant,
@@ -166,8 +177,12 @@ export function AdminDashboard({
       m.status === 'Preparation' ||
       m.status === 'AwaitingResult'
   ).length;
-  const verifiedPaymentsCount = participants.filter(
-    (p) => p.paymentStatus === 'Verified'
+  const verifiedPaymentsCount =
+    paymentRecords.length > 0
+      ? paymentRecords.filter((p) => p.status === 'Verified').length
+      : participants.filter((p) => p.paymentStatus === 'Verified').length;
+  const pendingProofsCount = paymentRecords.filter(
+    (p) => p.status === 'Pending'
   ).length;
 
   const statusCounts = useMemo(
@@ -326,6 +341,7 @@ export function AdminDashboard({
           {ADMIN_NAV.map((item) => {
             const Icon = item.icon;
             const active = section === item.id;
+            const showBadge = item.id === 'payments' && pendingProofsCount > 0;
             return (
               <button
                 key={item.id}
@@ -334,14 +350,27 @@ export function AdminDashboard({
                   setSection(item.id);
                   setSidebarOpen(false);
                 }}
-                className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold transition-colors ${
+                className={`flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold transition-colors ${
                   active
                     ? 'bg-[#DC2626] text-white'
                     : 'text-[#525866] hover:bg-[#F7F6F1] hover:text-[#0F1115]'
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="whitespace-nowrap">{item.label}</span>
+                <span className="flex items-center gap-3">
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="whitespace-nowrap">{item.label}</span>
+                </span>
+                {showBadge && (
+                  <span
+                    className={`font-mono-tabular rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                      active
+                        ? 'bg-white text-[#DC2626]'
+                        : 'bg-[#FEF3C7] text-[#B45309]'
+                    }`}
+                  >
+                    {pendingProofsCount}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -910,71 +939,14 @@ export function AdminDashboard({
             />
           )}
 
-          {/* PEMBAYARAN */}
+          {/* BUKTI PEMBAYARAN */}
           {section === 'payments' && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="font-display text-3xl font-bold text-[#0F1115] uppercase">
-                  Catatan Biaya & Pembayaran
-                </h2>
-                <p className="mt-1 text-sm text-[#525866]">
-                  Verifikasi pembayaran manual dan integrasi payment gateway (
-                  {formatIdr(config.entryFeeIdr)} per peserta).
-                </p>
-              </div>
-
-              <div className="overflow-x-auto rounded-xl border border-[#DDD9CE] bg-white">
-                {participants.length === 0 ? (
-                  <div className="p-12 text-center">
-                    <p className="text-base font-semibold text-[#0F1115]">
-                      Belum Ada Transaksi Pembayaran
-                    </p>
-                    <p className="mt-1 text-sm text-[#525866]">
-                      Riwayat pembayaran biaya pendaftaran peserta akan muncul di sini.
-                    </p>
-                  </div>
-                ) : (
-                  <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-[#DDD9CE] bg-[#EFECE4]/70 text-xs font-semibold text-[#525866]">
-                        <th className="px-5 py-3.5">ID Pendaftaran</th>
-                        <th className="px-5 py-3.5">Peserta</th>
-                        <th className="px-5 py-3.5">Nominal</th>
-                        <th className="px-5 py-3.5 text-right">Status Pembayaran</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#DDD9CE]">
-                      {participants.map((p) => (
-                        <tr key={p.id} className="hover:bg-[#F7F6F1]">
-                          <td className="font-mono-tabular px-5 py-3.5 text-xs text-[#525866]">
-                            {p.registrationId}
-                          </td>
-                          <td className="px-5 py-3.5 font-semibold text-[#0F1115]">
-                            {p.fullName}
-                          </td>
-                          <td className="font-mono-tabular px-5 py-3.5 text-[#0F1115]">
-                            {formatIdr(config.entryFeeIdr)}
-                          </td>
-                          <td className="px-5 py-3.5 text-right text-xs font-bold">
-                            <span
-                              className={
-                                p.paymentStatus === 'Verified'
-                                  ? 'text-[#15803D]'
-                                  : p.paymentStatus === 'Manual'
-                                    ? 'text-[#B45309]'
-                                    : 'text-[#525866]'
-                              }
-                            >
-                              {p.paymentStatus}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            </div>
+            <AdminPaymentProofsPanel
+              paymentRecords={paymentRecords}
+              entryFeeIdr={config.entryFeeIdr}
+              onUpdatePaymentStatus={onUpdatePaymentStatus}
+              onRefresh={onRefreshAdminData}
+            />
           )}
 
           {/* PENGATURAN */}

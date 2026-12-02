@@ -134,6 +134,39 @@ export type AdminSection =
   | 'settings'
   | 'logs';
 
+export type PaymentMethod = 'gopay' | 'qris' | 'manual';
+
+export type PaymentProofStatus =
+  | 'Pending'
+  | 'Verified'
+  | 'Manual'
+  | 'Failed'
+  | 'Expired'
+  | 'Refunded';
+
+export interface PaymentRecord {
+  id: string;
+  participantId: string;
+  registrationId: string;
+  participantName: string;
+  efootballUsername: string;
+  whatsappNumber?: string;
+  participantStatus: RegistrationStatus;
+  paymentMethod: PaymentMethod;
+  provider: 'manual' | 'midtrans' | 'xendit';
+  amountIdr: number;
+  status: PaymentProofStatus;
+  payerAccountName?: string | null;
+  proofStoragePath?: string | null;
+  proofFileName?: string | null;
+  proofMimeType?: string | null;
+  proofFileSize?: number | null;
+  proofPreviewUrl?: string | null;
+  notes?: string | null;
+  paidAt?: string | null;
+  createdAt: string;
+}
+
 export interface RegistrationFormInput {
   fullName: string;
   efootballUsername: string;
@@ -141,6 +174,9 @@ export interface RegistrationFormInput {
   email: string;
   clubName?: string;
   agreedToRules: boolean;
+  paymentMethod?: 'gopay' | 'qris';
+  payerAccountName?: string;
+  paymentProofFile?: File | null;
 }
 
 export interface AdminParticipantInput {
@@ -161,6 +197,7 @@ export interface ValidationResult {
 export interface RegistrationSubmitResult {
   ok: boolean;
   participant?: Participant;
+  payment?: PaymentRecord;
   fieldErrors?: ValidationResult['errors'];
   error?: string;
 }

@@ -1,5 +1,15 @@
-import { GitBranch, Minus, Plus, RotateCcw, Trophy, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  GitBranch,
+  Minus,
+  MoveHorizontal,
+  Plus,
+  RotateCcw,
+  Trophy,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   BracketMatch,
   Participant,
@@ -40,6 +50,36 @@ export function BracketPage({
   const [zoom, setZoom] = useState(1);
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const canvasContentRef = useRef<HTMLDivElement | null>(null);
+  const roundHeaderRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const roundFirstMatchRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const tabListRef = useRef<HTMLDivElement | null>(null);
+  const tabButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const dragStateRef = useRef<{
+    isPointerDown: boolean;
+    hasDragged: boolean;
+    startX: number;
+    startScrollLeft: number;
+  }>({
+    isPointerDown: false,
+    hasDragged: false,
+    startX: 0,
+    startScrollLeft: 0,
+  });
+  const suppressClickRef = useRef(false);
+
+  const [scrollState, setScrollState] = useState({
+    hasOverflow: false,
+    canScrollLeft: false,
+    canScrollRight: false,
+    progress: 0,
+    thumbRatio: 1,
+    activeRoundIndex: 0,
+  });
+  const [canvasBounds, setCanvasBounds] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
 
   useEffect(() => {
     if (!userToggledPresetRef.current) {
@@ -97,6 +137,173 @@ export function BracketPage({
       matches: roundMatches,
     };
   });
+
+  const updateScrollMetrics = useCallback(() => {
+    const container = scrollRef.current;
+    if (!container) return;
+
+    const { scrollLeft, scrollWidth, clientWidth } = container;
+    const maxScroll = Math.max(0, scrollWidth - clientWidth);
+    const hasOverflow = maxScroll > 6;
+    const progress = maxScroll > 0 ? Math.min(1, Math.max(0, scrollLeft / maxScroll)) : 0;
+    const thumbRatio =
+      scrollWidth > 0 ? Math.min(1, Math.max(0.18, clientWidth / scrollWidth)) : 1;
+
+    let activeIdx = 0;
+    if (roundHeaderRefs.current.length > 0) {
+      const containerLeft = container.getBoundingClientRect().left;
+      let bestDistance = Number.POSITIVE_INFINITY;
+      roundHeaderRefs.current.forEach((headerEl, idx) => {
+        if (!headerEl) return;
+        const rect = headerEl.getBoundingClientRect();
+        const distance = Math.abs(rect.left - (containerLeft + 24));
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          activeIdx = idx;
+        }
+      });
+      if (maxScroll > 0 && scrollLeft >= maxScroll - 8) {
+        activeIdx = Math.max(0, rounds.length - 1);
+      }
+    }
+
+    setScrollState({
+      hasOverflow,
+      canScrollLeft: scrollLeft > 8,
+      canScrollRight: scrollLeft < maxScroll - 8,
+      progress,
+      thumbRatio,
+      activeRoundIndex: activeIdx,
+    });
+  }, [rounds.length]);
+
+  useEffect(() => {
+    const container = scrollRef.current;
+    const content = canvasContentRef.current;
+    if (!container || !content) return;
+
+    const syncDimensions = () => {
+      setCanvasBounds({
+        width: content.offsetWidth,
+        height: content.offsetHeight,
+      });
+      requestAnimationFrame(updateScrollMetrics);
+    };
+
+    syncDimensions();
+
+    const observer =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => syncDimensions())
+        : null;
+    observer?.observe(container);
+    observer?.observe(content);
+    window.addEventListener('resize', syncDimensions);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', syncDimensions);
+    };
+  }, [selectedPreset, zoom, displayedMatches.length, updateScrollMetrics]);
+
+  useEffect(() => {
+    const activeTab = tabButtonRefs.current[scrollState.activeRoundIndex];
+    const tabList = tabListRef.current;
+    if (!activeTab || !tabList) return;
+
+    const listRect = tabList.getBoundingClientRect();
+    const tabRect = activeTab.getBoundingClientRect();
+    if (tabRect.left < listRect.left + 8 || tabRect.right > listRect.right - 8) {
+      const targetLeft =
+        tabList.scrollLeft +
+        (tabRect.left - listRect.left) -
+        Math.max(0, (listRect.width - tabRect.width) / 2);
+      tabList.scrollTo({
+        left: Math.max(0, targetLeft),
+        behavior: 'smooth',
+      });
+    }
+  }, [scrollState.activeRoundIndex]);
+
+  const scrollToRound = (roundIdx: number) => {
+    const container = scrollRef.current;
+    const targetHeader = roundHeaderRefs.current[roundIdx];
+    if (!container || !targetHeader) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const headerRect = targetHeader.getBoundingClientRect();
+    const nextLeft = container.scrollLeft + (headerRect.left - containerRect.left) - 16;
+    setScrollState((prev) => ({
+      ...prev,
+      activeRoundIndex: roundIdx,
+    }));
+    container.scrollTo({
+      left: Math.max(0, nextLeft),
+      behavior: 'smooth',
+    });
+
+    const firstMatchEl = roundFirstMatchRefs.current[roundIdx];
+    if (firstMatchEl) {
+      const matchRect = firstMatchEl.getBoundingClientRect();
+      const viewportHeight = window.innerHeight;
+      if (matchRect.top > viewportHeight - 140 || matchRect.bottom < 160) {
+        const targetTop =
+          window.scrollY +
+          matchRect.top -
+          Math.max(150, Math.round((viewportHeight - matchRect.height) / 2));
+        window.scrollTo({
+          top: Math.max(0, targetTop),
+          behavior: 'smooth',
+        });
+      }
+    }
+  };
+
+  const scrollByStep = (direction: 'left' | 'right') => {
+    const container = scrollRef.current;
+    if (!container) return;
+    const step = Math.max(250, Math.round(container.clientWidth * 0.72));
+    container.scrollBy({
+      left: direction === 'right' ? step : -step,
+      behavior: 'smooth',
+    });
+  };
+
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    const container = scrollRef.current;
+    if (!container || container.scrollWidth <= container.clientWidth) return;
+
+    dragStateRef.current = {
+      isPointerDown: true,
+      hasDragged: false,
+      startX: e.clientX,
+      startScrollLeft: container.scrollLeft,
+    };
+  };
+
+  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragStateRef.current;
+    const container = scrollRef.current;
+    if (!drag.isPointerDown || !container) return;
+
+    const deltaX = e.clientX - drag.startX;
+    if (Math.abs(deltaX) > 6) {
+      drag.hasDragged = true;
+      suppressClickRef.current = true;
+      container.scrollLeft = drag.startScrollLeft - deltaX;
+    }
+  };
+
+  const handleCanvasPointerUp = () => {
+    if (dragStateRef.current.hasDragged) {
+      setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 60);
+    }
+    dragStateRef.current.isPointerDown = false;
+    dragStateRef.current.hasDragged = false;
+  };
 
   const handleZoomIn = () => setZoom((z) => Math.min(1.3, Number((z + 0.1).toFixed(2))));
   const handleZoomOut = () => setZoom((z) => Math.max(0.7, Number((z - 0.1).toFixed(2))));
@@ -311,96 +518,230 @@ export function BracketPage({
             </div>
           </div>
 
-          {/* Horizontal Interactive Bracket Canvas */}
-          <div
-            ref={scrollRef}
-            className="bracket-scroll mt-6 overflow-x-auto rounded-3xl border border-[#E2E6DF] bg-white p-6"
-          >
-            <div
-              style={{
-                transform: `scale(${zoom})`,
-                transformOrigin: 'top left',
-                minWidth:
-                  rounds.length <= 2
-                    ? '680px'
-                    : rounds.length === 3
-                      ? '920px'
-                      : rounds.length === 4
-                        ? '1140px'
-                        : '1160px',
-              }}
-              className="transition-transform duration-150"
-            >
+          {/* Dynamic Stage Scroll Navigator & Progress Controls */}
+          <div className="sticky top-[4.5rem] z-20 mt-5 rounded-2xl border border-[#E2E6DF] bg-white/95 p-2.5 shadow-xs backdrop-blur-xs sm:px-3.5">
+            <div className="flex items-center justify-between gap-2">
               <div
-                className={`mb-6 grid ${rounds.length >= 5 ? 'gap-6' : 'gap-10'}`}
-                style={{ gridTemplateColumns: `repeat(${rounds.length}, minmax(0, 1fr))` }}
-              >
-                {rounds.map((round) => (
-                  <div key={round.roundName} className="border-b-2 border-[#0B0D0F] pb-2.5">
-                    <h2 className="font-display text-xl font-extrabold tracking-tight text-[#0B0D0F]">
-                      {round.roundName}
-                    </h2>
-                    <p className="text-xs font-medium text-[#525A65]">
-                      {round.matches.length} Pertandingan
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              <div
-                className={`grid ${rounds.length >= 5 ? 'gap-6' : 'gap-10'}`}
-                style={{ gridTemplateColumns: `repeat(${rounds.length}, minmax(0, 1fr))` }}
+                ref={tabListRef}
+                role="tablist"
+                aria-label="Lompat ke tahapan babak"
+                className="bracket-scroll flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5"
               >
                 {rounds.map((round, rIdx) => {
-                  const isLastRound = rIdx === rounds.length - 1;
-                  const isFiveRounds = rounds.length >= 5;
+                  const isActiveStage = scrollState.activeRoundIndex === rIdx;
                   return (
-                    <div
-                      key={round.roundName}
-                      className="grid"
-                      style={{
-                        gridTemplateRows: `repeat(${round.matches.length}, minmax(0, 1fr))`,
+                    <button
+                      key={`nav-${round.roundName}`}
+                      ref={(el) => {
+                        tabButtonRefs.current[rIdx] = el;
                       }}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActiveStage}
+                      onClick={() => scrollToRound(rIdx)}
+                      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
+                        isActiveStage
+                          ? 'bg-[#0B0D0F] text-[#C4F135]'
+                          : 'bg-[#F4F5F2] text-[#525A65] hover:bg-[#EBEDE8] hover:text-[#0B0D0F]'
+                      }`}
                     >
-                      {round.matches.map((match, mIdx) => {
-                        const isLive = match.status === 'Live';
-                        const isWaiting =
-                          match.status === 'Waiting' || match.status === 'Preparation';
-                        const isBye = match.status === 'Bye';
-                        const isCompleted = match.status === 'Completed';
-                        const winA =
-                          match.winnerId &&
-                          match.winnerId === match.playerA.participantId;
-                        const winB =
-                          match.winnerId &&
-                          match.winnerId === match.playerB.participantId;
+                      <span className="font-mono-tabular text-[10px] opacity-75">
+                        {String(rIdx + 1).padStart(2, '0')}
+                      </span>
+                      <span>{round.roundName}</span>
+                    </button>
+                  );
+                })}
+              </div>
 
-                        const borderClass = isLive
-                          ? 'border-[#E11D48]'
-                          : isWaiting
-                            ? 'border-[#15803D]'
-                            : 'border-[#E2E6DF] hover:border-[#0B0D0F]';
+              <div className="flex shrink-0 items-center gap-1.5 border-l border-[#E2E6DF] pl-2">
+                <button
+                  type="button"
+                  onClick={() => scrollByStep('left')}
+                  disabled={!scrollState.canScrollLeft}
+                  aria-label="Geser bagan ke kiri"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E2E6DF] bg-[#F4F5F2] text-[#0B0D0F] transition-colors hover:border-[#0B0D0F] disabled:cursor-not-allowed disabled:opacity-35"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollByStep('right')}
+                  disabled={!scrollState.canScrollRight}
+                  aria-label="Geser bagan ke kanan"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E2E6DF] bg-[#F4F5F2] text-[#0B0D0F] transition-colors hover:border-[#0B0D0F] disabled:cursor-not-allowed disabled:opacity-35"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
 
-                        return (
-                          <div key={match.id} className="relative flex items-center py-2">
-                            {rIdx > 0 && (
-                              <span
-                                aria-hidden="true"
-                                data-connector="incoming"
-                                className={`pointer-events-none absolute top-1/2 h-[1.5px] -translate-y-1/2 bg-[#949D8F] ${
-                                  isFiveRounds
-                                    ? '-left-[13px] w-[13px]'
-                                    : '-left-[21px] w-[21px]'
-                                }`}
-                              />
-                            )}
+            {scrollState.hasOverflow && (
+              <div className="mt-2 flex items-center gap-3 border-t border-[#E2E6DF]/70 pt-2">
+                <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-[#EBEDE8]">
+                  <div
+                    className="absolute top-0 bottom-0 rounded-full bg-[#15803D] transition-[left] duration-150"
+                    style={{
+                      width: `${Math.round(scrollState.thumbRatio * 100)}%`,
+                      left: `${Math.round(
+                        scrollState.progress * (1 - scrollState.thumbRatio) * 100
+                      )}%`,
+                    }}
+                  />
+                </div>
+                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[#525A65]">
+                  <MoveHorizontal className="h-3.5 w-3.5 text-[#15803D]" />
+                  <span>Geser ke kanan untuk tahap berikutnya</span>
+                </span>
+              </div>
+            )}
+          </div>
 
-                            <button
-                              type="button"
-                              onClick={() => setSelectedMatchId(match.id)}
-                              aria-label={`Lihat Detail Pertandingan ${match.matchCode || match.id}: ${match.playerA.displayName} melawan ${match.playerB.displayName}`}
-                              className={`group flex w-full flex-col rounded-2xl border bg-white p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0D0F] ${borderClass}`}
-                            >
+          {/* Horizontal Interactive Bracket Canvas */}
+          <div className="relative mt-4 overflow-hidden rounded-3xl border border-[#E2E6DF] bg-white">
+            {scrollState.canScrollLeft && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 bottom-0 left-0 z-10 w-3 bg-linear-to-r from-white/95 to-transparent sm:w-5"
+              />
+            )}
+            {scrollState.canScrollRight && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 right-0 bottom-0 z-10 w-4 bg-linear-to-l from-white/95 to-transparent sm:w-6"
+              />
+            )}
+
+            <div
+              ref={scrollRef}
+              onScroll={updateScrollMetrics}
+              onPointerDown={handleCanvasPointerDown}
+              onPointerMove={handleCanvasPointerMove}
+              onPointerUp={handleCanvasPointerUp}
+              onPointerCancel={handleCanvasPointerUp}
+              onPointerLeave={handleCanvasPointerUp}
+              className={`bracket-scroll snap-x snap-proximity overflow-x-auto overscroll-x-contain p-4 sm:p-6 ${
+                scrollState.hasOverflow ? 'cursor-grab active:cursor-grabbing' : ''
+              }`}
+            >
+              <div
+                style={
+                  canvasBounds && zoom !== 1
+                    ? {
+                        width: `${Math.round(canvasBounds.width * zoom)}px`,
+                        height: `${Math.round(canvasBounds.height * zoom)}px`,
+                      }
+                    : undefined
+                }
+              >
+                <div
+                  ref={canvasContentRef}
+                  style={{
+                    transform: `scale(${zoom})`,
+                    transformOrigin: 'top left',
+                    minWidth:
+                      rounds.length <= 2
+                        ? '620px'
+                        : rounds.length === 3
+                          ? '880px'
+                          : rounds.length === 4
+                            ? '1140px'
+                            : '1220px',
+                  }}
+                  className="transition-transform duration-150"
+                >
+                  <div
+                    className={`mb-6 grid ${rounds.length >= 5 ? 'gap-6' : 'gap-10'}`}
+                    style={{
+                      gridTemplateColumns: `repeat(${rounds.length}, minmax(0, 1fr))`,
+                    }}
+                  >
+                    {rounds.map((round, rIdx) => (
+                      <div
+                        key={round.roundName}
+                        ref={(el) => {
+                          roundHeaderRefs.current[rIdx] = el;
+                        }}
+                        className="snap-start border-b-2 border-[#0B0D0F] pb-2.5"
+                      >
+                        <h2 className="font-display text-xl font-extrabold tracking-tight text-[#0B0D0F]">
+                          {round.roundName}
+                        </h2>
+                        <p className="text-xs font-medium text-[#525A65]">
+                          {round.matches.length} Pertandingan
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div
+                    className={`grid ${rounds.length >= 5 ? 'gap-6' : 'gap-10'}`}
+                    style={{
+                      gridTemplateColumns: `repeat(${rounds.length}, minmax(0, 1fr))`,
+                    }}
+                  >
+                    {rounds.map((round, rIdx) => {
+                      const isLastRound = rIdx === rounds.length - 1;
+                      const isFiveRounds = rounds.length >= 5;
+                      return (
+                        <div
+                          key={round.roundName}
+                          className="grid"
+                          style={{
+                            gridTemplateRows: `repeat(${round.matches.length}, minmax(0, 1fr))`,
+                          }}
+                        >
+                          {round.matches.map((match, mIdx) => {
+                            const isLive = match.status === 'Live';
+                            const isWaiting =
+                              match.status === 'Waiting' ||
+                              match.status === 'Preparation';
+                            const isBye = match.status === 'Bye';
+                            const isCompleted = match.status === 'Completed';
+                            const winA =
+                              match.winnerId &&
+                              match.winnerId === match.playerA.participantId;
+                            const winB =
+                              match.winnerId &&
+                              match.winnerId === match.playerB.participantId;
+
+                            const borderClass = isLive
+                              ? 'border-[#E11D48]'
+                              : isWaiting
+                                ? 'border-[#15803D]'
+                                : 'border-[#E2E6DF] hover:border-[#0B0D0F]';
+
+                            return (
+                              <div
+                                key={match.id}
+                                ref={(el) => {
+                                  if (mIdx === 0) {
+                                    roundFirstMatchRefs.current[rIdx] = el;
+                                  }
+                                }}
+                                className="relative flex items-center py-2"
+                              >
+                                {rIdx > 0 && (
+                                  <span
+                                    aria-hidden="true"
+                                    data-connector="incoming"
+                                    className={`pointer-events-none absolute top-1/2 h-[1.5px] -translate-y-1/2 bg-[#949D8F] ${
+                                      isFiveRounds
+                                        ? '-left-[13px] w-[13px]'
+                                        : '-left-[21px] w-[21px]'
+                                    }`}
+                                  />
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (suppressClickRef.current) return;
+                                    setSelectedMatchId(match.id);
+                                  }}
+                                  aria-label={`Lihat Detail Pertandingan ${match.matchCode || match.id}: ${match.playerA.displayName} melawan ${match.playerB.displayName}`}
+                                  className={`group flex w-full flex-col rounded-2xl border bg-white p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B0D0F] ${borderClass}`}
+                                >
                               <div className="mb-2 flex items-center justify-between text-[11px] text-[#525A65]">
                                 <span className="font-mono-tabular font-bold text-[#0B0D0F]">
                                   {match.matchCode ||
@@ -544,6 +885,8 @@ export function BracketPage({
                     </div>
                   );
                 })}
+                  </div>
+                </div>
               </div>
             </div>
           </div>

@@ -79,11 +79,11 @@ create table if not exists public.tournaments (
   banner_url text,
   max_participants integer not null default 16
     check (max_participants between 2 and 128),
-  entry_fee_idr integer not null default 50000
+  entry_fee_idr integer not null default 30000
     check (entry_fee_idr >= 0),
   registration_open_at timestamptz not null default timezone('utc', now()),
-  registration_close_at timestamptz not null default timezone('utc', now()) + interval '14 days',
-  tournament_start_at timestamptz not null default timezone('utc', now()) + interval '15 days',
+  registration_close_at timestamptz not null default '2026-12-19T23:59:00+07:00'::timestamptz,
+  tournament_start_at timestamptz not null default '2026-12-20T09:00:00+07:00'::timestamptz,
   timezone text not null default 'Asia/Jakarta',
   is_public boolean not null default true,
   status text not null default 'registration_open'
@@ -472,6 +472,7 @@ insert into public.tournaments (
   format,
   max_participants,
   entry_fee_idr,
+  tournament_start_at,
   timezone,
   is_public,
   status,
@@ -481,10 +482,11 @@ values (
   'efootball-ruang-gaming',
   'Efootball Tournament By Ruang Gaming',
   'Kompetisi eFootball Sistem Gugur Resmi',
-  'Turnamen 1v1 eFootball resmi yang diselenggarakan oleh Ruang Gaming. Menggunakan format sistem gugur (Single Elimination) dengan timer manajemen pertandingan terpantau, verifikasi peserta resmi, dan pembaruan bagan pertandingan langsung.',
+  'Turnamen 1v1 eFootball resmi yang diselenggarakan secara offline di Venue Ruang Gaming pada Minggu, 20 Desember 2026. Menggunakan format sistem gugur (Single Elimination) dengan timer manajemen pertandingan terpantau dan pembaruan bagan langsung.',
   'Single Elimination',
   16,
-  50000,
+  30000,
+  '2026-12-20T09:00:00+07:00'::timestamptz,
   'Asia/Jakarta',
   true,
   'registration_open',
