@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
+  DEFAULT_QRIS_IMAGE_PATH,
   TOURNAMENT_PAYMENT_CHANNELS,
   TOURNAMENT_VENUE,
 } from '../data/mockTournament';
@@ -92,7 +93,9 @@ export function RegisterPage({
   const isClosed = config.registrationOpen === false;
   const registrationDisabled = isFull || isClosed;
 
-  const qrisImageUrl = TOURNAMENT_PAYMENT_CHANNELS.qris.imageUrl;
+  const qrisImageUrl =
+    sanitizeSafeMediaUrl(TOURNAMENT_PAYMENT_CHANNELS.qris.imageUrl) ||
+    DEFAULT_QRIS_IMAGE_PATH;
 
   const handleCopyGopayNumber = async () => {
     try {
@@ -772,26 +775,13 @@ export function RegisterPage({
                     PEMBAYARAN VIA QRIS · {TOURNAMENT_PAYMENT_CHANNELS.qris.merchantName.toUpperCase()}
                   </p>
                   <div className="mt-4 flex flex-col items-center gap-5 sm:flex-row sm:items-start">
-                    {qrisImageUrl ? (
-                      <div className="shrink-0 overflow-hidden rounded-2xl border border-[#E2E6DF] bg-white p-2.5">
-                        <img
-                          src={qrisImageUrl}
-                          alt={`Kode QRIS ${TOURNAMENT_PAYMENT_CHANNELS.qris.merchantName}`}
-                          className="h-auto w-56 rounded-xl object-contain sm:w-64"
-                        />
-                      </div>
-                    ) : (
-                      <div className="flex h-52 w-52 shrink-0 flex-col items-center justify-center rounded-2xl border border-dashed border-[#525A65]/40 bg-white p-4 text-center">
-                        <QrCode className="h-10 w-10 text-[#0B0D0F]" />
-                        <p className="mt-2 text-xs font-bold text-[#0B0D0F]">
-                          Slot QRIS Siap
-                        </p>
-                        <p className="mt-1 text-[11px] leading-snug text-[#525A65]">
-                          Menunggu gambar QRIS diunggah pada environment{' '}
-                          <code className="font-mono-tabular">VITE_QRIS_IMAGE_URL</code>
-                        </p>
-                      </div>
-                    )}
+                    <div className="shrink-0 overflow-hidden rounded-2xl border border-[#E2E6DF] bg-white p-2.5">
+                      <img
+                        src={qrisImageUrl}
+                        alt={`Kode QRIS ${TOURNAMENT_PAYMENT_CHANNELS.qris.merchantName}`}
+                        className="h-auto w-56 rounded-xl object-contain sm:w-64"
+                      />
+                    </div>
                     <div className="space-y-3 text-xs text-[#525A65]">
                       <div className="space-y-1">
                         <p className="text-sm font-bold text-[#0B0D0F]">
@@ -805,20 +795,18 @@ export function RegisterPage({
                         </p>
                       </div>
                       <p className="leading-relaxed">
-                        {qrisImageUrl
-                          ? 'Scan kode QRIS di samping menggunakan aplikasi GoPay, OVO, DANA, ShopeePay, atau Mobile Banking Anda, lalu unggah screenshot bukti pembayaran berhasil di bawah.'
-                          : 'Gambar QRIS akan tampil otomatis setelah administrator mengatur URL/gambar QRIS di environment variabel.'}
+                        Scan kode QRIS di samping menggunakan aplikasi GoPay, OVO, DANA,
+                        ShopeePay, atau Mobile Banking Anda, lalu unggah screenshot bukti
+                        pembayaran berhasil di bawah.
                       </p>
-                      {qrisImageUrl && (
-                        <a
-                          href={qrisImageUrl}
-                          download="qris-ruang-gaming.jpeg"
-                          className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#0B0D0F] bg-white px-4 py-2 text-xs font-bold text-[#0B0D0F] transition-colors hover:bg-[#0B0D0F] hover:text-white"
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                          <span>Unduh Gambar QRIS</span>
-                        </a>
-                      )}
+                      <a
+                        href={qrisImageUrl}
+                        download="qris-ruang-gaming.jpeg"
+                        className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#0B0D0F] bg-white px-4 py-2 text-xs font-bold text-[#0B0D0F] transition-colors hover:bg-[#0B0D0F] hover:text-white"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>Unduh Gambar QRIS</span>
+                      </a>
                     </div>
                   </div>
                 </div>
