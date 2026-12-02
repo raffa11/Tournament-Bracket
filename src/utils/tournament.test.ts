@@ -13,6 +13,7 @@ import {
   MAX_PAYMENT_PROOF_BYTES,
   normalizeLegacyTournamentFields,
   normalizeWhatsappNumber,
+  resolvePaymentProofMimeType,
   sanitizeSafeMediaUrl,
   toPublicParticipantView,
   validatePaymentStepInput,
@@ -270,4 +271,31 @@ test('buildPaymentProofStoragePath and sanitizeSafeMediaUrl block traversal and 
     sanitizeSafeMediaUrl('blob:http://localhost:3000/123', { allowBlob: true }),
     'blob:http://localhost:3000/123'
   );
+});
+
+test('resolvePaymentProofMimeType normalizes mobile image/jpg and extension fallbacks', () => {
+  assert.equal(
+    resolvePaymentProofMimeType({ name: 'transfer.jpg', type: 'image/jpg' }),
+    'image/jpeg'
+  );
+  assert.equal(
+    resolvePaymentProofMimeType({ name: 'screenshot.png', type: '' }),
+    'image/png'
+  );
+  assert.equal(
+    resolvePaymentProofMimeType({ name: 'bukti.WEBP', type: 'application/octet-stream' }),
+    'image/webp'
+  );
+
+  const mobileValid = validatePaymentStepInput({
+    paymentMethod: 'qris',
+    paymentProofFile: { name: 'bukti-wa.jpg', type: '', size: 120000 },
+  });
+  assert.equal(mobileValid.valid, true);
+
+  const customSqlError = mapSupabaseRegistrationError({
+    code: 'P0001',
+    message: 'Kapasitas peserta terkonfirmasi sudah penuh.',
+  });
+  assert.equal(customSqlError.message, 'Kapasitas peserta terkonfirmasi sudah penuh.');
 });

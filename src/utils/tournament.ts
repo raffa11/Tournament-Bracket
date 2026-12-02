@@ -374,6 +374,42 @@ export const ALLOWED_PAYMENT_PROOF_MIME_TYPES = [
 export const MAX_PAYMENT_PROOF_BYTES = 5 * 1024 * 1024; // 5 MB
 
 /**
+ * Normalizes browser-reported image MIME types (handling mobile quirks like
+ * `image/jpg` or empty `file.type` on valid `.jpg`/`.png`/`.webp` files).
+ */
+export function resolvePaymentProofMimeType(file: {
+  name?: string;
+  type?: string;
+}): string {
+  const rawType = (file.type || '').trim().toLowerCase();
+  if (rawType === 'image/jpg' || rawType === 'image/pjpeg') {
+    return 'image/jpeg';
+  }
+  if (
+    rawType === 'image/jpeg' ||
+    rawType === 'image/png' ||
+    rawType === 'image/webp'
+  ) {
+    return rawType;
+  }
+
+  if (!rawType || rawType === 'application/octet-stream') {
+    const lowerName = (file.name || '').trim().toLowerCase();
+    if (lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg')) {
+      return 'image/jpeg';
+    }
+    if (lowerName.endsWith('.png')) {
+      return 'image/png';
+    }
+    if (lowerName.endsWith('.webp')) {
+      return 'image/webp';
+    }
+  }
+
+  return rawType;
+}
+
+/**
  * Validates URLs rendered in <img src> or <a href> so only http(s), root-relative paths,
  * or browser-generated blob URLs are accepted (blocks javascript: and data:).
  */
@@ -430,8 +466,9 @@ export function validatePaymentStepInput(input: {
   if (!file) {
     errors.paymentProofFile = 'Unggah foto atau screenshot bukti pembayaran terlebih dahulu.';
   } else {
+    const resolvedMime = resolvePaymentProofMimeType(file);
     const allowed = ALLOWED_PAYMENT_PROOF_MIME_TYPES as readonly string[];
-    if (!allowed.includes(file.type)) {
+    if (!allowed.includes(resolvedMime)) {
       errors.paymentProofFile =
         'Format bukti pembayaran harus berupa gambar JPG, PNG, atau WEBP.';
     } else if (file.size <= 0) {
@@ -522,8 +559,18 @@ export function mapSupabaseRegistrationError(error: {
   if (error.code === '42501' || combined.includes('row-level security')) {
     return {
       message:
-        'Akses penyimpanan ditolak oleh kebijakan keamanan database. Pastikan Anda menyetujui peraturan dan mengisi semua kolom wajib.',
+        'Akses penyimpanan ditolak oleh kebijakan keamanan database. Pastikan Anda menyetujui peraturan dan migrasi SQL terbaru sudah dijalankan.',
     };
+  }
+
+  if (
+    error.code === 'P0001' ||
+    error.code === 'P0002' ||
+    error.code === '22023'
+  ) {
+    if (error.message && error.message.trim().length > 0) {
+      return { message: error.message.trim() };
+    }
   }
 
   return {

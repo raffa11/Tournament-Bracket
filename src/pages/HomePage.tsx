@@ -274,6 +274,7 @@ export function HomePage({
                   </p>
                   <p className="mt-0.5 text-xs font-medium text-white/70">
                     Peserta Masuk
+                    {pendingCount > 0 ? ` (+${pendingCount} menunggu)` : ''}
                   </p>
                 </div>
                 <div className="border-l border-white/15 pl-6 sm:pl-8">

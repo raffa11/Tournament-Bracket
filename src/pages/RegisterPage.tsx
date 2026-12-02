@@ -856,7 +856,7 @@ export function RegisterPage({
                   ref={fileInputRef}
                   id="reg-payment-proof"
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
+                  accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                   disabled={registrationDisabled || submitting}
                   onChange={handleFileChange}
                   className="sr-only"

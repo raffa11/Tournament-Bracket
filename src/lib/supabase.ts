@@ -23,6 +23,7 @@ import {
   mapSupabaseRegistrationError,
   normalizeLegacyTournamentFields,
   normalizeWhatsappNumber,
+  resolvePaymentProofMimeType,
   sanitizeSafeMediaUrl,
   validatePaymentStepInput,
   validateRegistrationInput,
@@ -384,6 +385,65 @@ export async function fetchTournamentBracket(
   }
 }
 
+interface DbPublicRegistrationRpcRow {
+  out_participant_id: string;
+  out_payment_id: string;
+  out_registration_id: string;
+  out_full_name: string;
+  out_efootball_username: string;
+  out_club_name: string | null;
+  out_seed: number | null;
+  out_status: Participant['status'];
+  out_eliminated: boolean;
+  out_created_at: string;
+  out_amount_idr: number;
+}
+
+function isMissingRpcFunctionError(error: {
+  code?: string;
+  message?: string;
+  details?: string;
+} | null | undefined): boolean {
+  if (!error) return false;
+  const code = (error.code || '').toUpperCase();
+  const text = `${error.message || ''} ${error.details || ''}`.toLowerCase();
+  return (
+    code === '42883' ||
+    code === 'PGRST202' ||
+    text.includes('could not find the function') ||
+    text.includes('does not exist')
+  );
+}
+
+async function fetchPublicRosterRows(
+  tournamentUuid: string
+): Promise<DbPublicParticipantRow[] | null> {
+  if (!supabase) return null;
+
+  const { data: rpcData, error: rpcError } = await supabase.rpc(
+    'get_public_participants',
+    { p_tournament_id: tournamentUuid }
+  );
+
+  if (!rpcError && Array.isArray(rpcData)) {
+    return rpcData as DbPublicParticipantRow[];
+  }
+
+  const { data: rosterData, error: viewError } = await supabase
+    .from('public_participants_view')
+    .select(
+      'id, registration_id, full_name, efootball_username, club_name, seed, status, eliminated, created_at'
+    )
+    .eq('tournament_id', tournamentUuid)
+    .order('created_at', { ascending: false });
+
+  if (!viewError && Array.isArray(rosterData)) {
+    return rosterData as DbPublicParticipantRow[];
+  }
+
+  return null;
+}
+
 /**
  * Fetches public tournament configuration, public-safe participant roster,
  * and persisted bracket matches from Supabase when configured.
@@ -481,16 +541,10 @@ export async function fetchPublicTournamentSnapshot(): Promise<{
         : {}),
     };
 
-    const { data: rosterData } = await supabase
-      .from('public_participants_view')
-      .select(
-        'id, registration_id, full_name, efootball_username, club_name, seed, status, eliminated, created_at'
-      )
-      .eq('tournament_id', row.id)
-      .order('created_at', { ascending: false });
+    const rosterData = await fetchPublicRosterRows(row.id);
 
     const participants: Participant[] | null = Array.isArray(rosterData)
-      ? (rosterData as DbPublicParticipantRow[]).map((p) => ({
+      ? rosterData.map((p) => ({
           id: p.id,
           registrationId: p.registration_id,
           fullName: p.full_name,
@@ -534,6 +588,13 @@ export async function submitPublicRegistration(params: {
     { requireRulesAgreement: true }
   );
 
+  if (!validation.valid) {
+    return {
+      ok: false,
+      fieldErrors: validation.errors,
+    };
+  }
+
   const paymentValidation = validatePaymentStepInput({
     paymentMethod: params.input.paymentMethod,
     payerAccountName: params.input.payerAccountName,
@@ -553,6 +614,7 @@ export async function submitPublicRegistration(params: {
 
   const paymentMethod = params.input.paymentMethod!;
   const proofFile = params.input.paymentProofFile!;
+  const proofMimeType = resolvePaymentProofMimeType(proofFile);
   const payerAccountName = params.input.payerAccountName?.trim() || null;
 
   if (!supabase) {
@@ -572,16 +634,13 @@ export async function submitPublicRegistration(params: {
 
   try {
     // Check live registration settings & confirmed slot capacity
-    const [{ data: tournamentMeta }, { data: publicRows }] = await Promise.all([
+    const [{ data: tournamentMeta }, publicRosterRows] = await Promise.all([
       supabase
         .from('tournaments')
         .select('max_participants, entry_fee_idr, tournament_start_at, tournament_settings(registration_open)')
         .eq('id', tournamentUuid)
         .maybeSingle(),
-      supabase
-        .from('public_participants_view')
-        .select('registration_id, status')
-        .eq('tournament_id', tournamentUuid),
+      fetchPublicRosterRows(tournamentUuid),
     ]);
 
     const typedMeta = tournamentMeta as unknown as {
@@ -605,7 +664,7 @@ export async function submitPublicRegistration(params: {
       };
     }
 
-    const liveRows = (publicRows as { registration_id: string; status: string }[] | null) || [];
+    const liveRows = publicRosterRows || [];
     const confirmedCount = liveRows.filter((r) => r.status === 'Confirmed').length;
     const maxCap = typedMeta?.max_participants ?? 16;
 
@@ -635,7 +694,7 @@ export async function submitPublicRegistration(params: {
     const proofStoragePath = buildPaymentProofStoragePath({
       tournamentId: tournamentUuid,
       registrationId: initialCandidateId,
-      mimeType: proofFile.type,
+      mimeType: proofMimeType,
       uniqueId: crypto.randomUUID().slice(0, 8),
     });
 
@@ -643,7 +702,7 @@ export async function submitPublicRegistration(params: {
     const { error: uploadError } = await supabase.storage
       .from('payment-proofs')
       .upload(proofStoragePath, proofFile, {
-        contentType: proofFile.type,
+        contentType: proofMimeType,
         upsert: false,
       });
 
@@ -651,10 +710,94 @@ export async function submitPublicRegistration(params: {
       return {
         ok: false,
         error:
-          'Gagal mengunggah bukti pembayaran ke penyimpanan Supabase. Pastikan migrasi 004_payment_proofs_storage.sql sudah dijalankan dan ukuran file maks. 5 MB.',
+          'Gagal mengunggah bukti pembayaran ke penyimpanan Supabase. Pastikan migrasi 004_payment_proofs_storage.sql & 005_fix_public_registration_and_visibility.sql sudah dijalankan dan ukuran file maks. 5 MB.',
       };
     }
 
+    // Prefer atomic SECURITY DEFINER RPC (inserts participant + registration + payment together)
+    const { data: rpcRaw, error: rpcError } = await supabase.rpc(
+      'submit_public_registration',
+      {
+        p_tournament_id: tournamentUuid,
+        p_full_name: cleanedFullName,
+        p_efootball_username: cleanedUsername,
+        p_whatsapp_number: cleanedWhatsapp,
+        p_email: cleanedEmail,
+        p_club_name: cleanedClub,
+        p_agreed_to_rules: true,
+        p_payment_method: paymentMethod,
+        p_payer_account_name: payerAccountName,
+        p_proof_storage_path: proofStoragePath,
+        p_proof_file_name: proofFile.name.slice(0, 140),
+        p_proof_mime_type: proofMimeType,
+        p_proof_file_size: proofFile.size,
+      }
+    );
+
+    if (!rpcError) {
+      const rpcRow = (
+        Array.isArray(rpcRaw) ? rpcRaw[0] : rpcRaw
+      ) as DbPublicRegistrationRpcRow | null | undefined;
+
+      if (rpcRow) {
+        const createdParticipant: Participant = {
+          id: rpcRow.out_participant_id,
+          registrationId: rpcRow.out_registration_id,
+          fullName: rpcRow.out_full_name,
+          efootballUsername: rpcRow.out_efootball_username,
+          whatsappNumber: '',
+          email: '',
+          clubName:
+            rpcRow.out_club_name && rpcRow.out_club_name !== 'Independen'
+              ? rpcRow.out_club_name
+              : cleanedClub || undefined,
+          status: rpcRow.out_status,
+          seed: rpcRow.out_seed ?? undefined,
+          eliminated: rpcRow.out_eliminated,
+          registeredAt: rpcRow.out_created_at,
+          paymentStatus: 'Pending',
+          agreedToRules: true,
+        };
+
+        const createdPayment: PaymentRecord = {
+          id: rpcRow.out_payment_id,
+          participantId: rpcRow.out_participant_id,
+          registrationId: rpcRow.out_registration_id,
+          participantName: rpcRow.out_full_name,
+          efootballUsername: rpcRow.out_efootball_username,
+          participantStatus: rpcRow.out_status,
+          paymentMethod,
+          provider: 'manual',
+          amountIdr: Math.max(0, rpcRow.out_amount_idr ?? normalizedFee),
+          status: 'Pending',
+          payerAccountName,
+          proofStoragePath,
+          proofFileName: proofFile.name.slice(0, 140),
+          proofMimeType,
+          proofFileSize: proofFile.size,
+          createdAt: rpcRow.out_created_at,
+        };
+
+        void broadcastTournamentUpdate(tournamentUuid, 'public_registration');
+        return {
+          ok: true,
+          participant: createdParticipant,
+          payment: createdPayment,
+        };
+      }
+    } else if (!isMissingRpcFunctionError(rpcError)) {
+      const mappedRpc = mapSupabaseRegistrationError(rpcError);
+      if (mappedRpc.field) {
+        return {
+          ok: false,
+          fieldErrors: { [mappedRpc.field]: mappedRpc.message },
+          error: mappedRpc.message,
+        };
+      }
+      return { ok: false, error: mappedRpc.message };
+    }
+
+    // Legacy fallback if migration 005_fix_public_registration_and_visibility.sql is not yet applied
     for (let attempt = 0; attempt < 5; attempt++) {
       const candidateRegistrationId =
         attempt === 0
@@ -690,7 +833,15 @@ export async function submitPublicRegistration(params: {
           .maybeSingle();
 
         const typedView = viewRow as DbPublicParticipantRow | null;
-        const participantUuid = typedView?.id || crypto.randomUUID();
+        if (!typedView?.id) {
+          return {
+            ok: false,
+            error:
+              'Data peserta tersimpan, namun akses baca public_participants_view diblokir. Jalankan migrasi 005_fix_public_registration_and_visibility.sql di Supabase SQL Editor.',
+          };
+        }
+
+        const participantUuid = typedView.id;
 
         const { error: paymentInsertError } = await supabase.from('payments').insert({
           tournament_id: tournamentUuid,
@@ -703,7 +854,7 @@ export async function submitPublicRegistration(params: {
           payer_account_name: payerAccountName,
           proof_storage_path: proofStoragePath,
           proof_file_name: proofFile.name.slice(0, 140),
-          proof_mime_type: proofFile.type,
+          proof_mime_type: proofMimeType,
           proof_file_size: proofFile.size,
         });
 
@@ -711,43 +862,28 @@ export async function submitPublicRegistration(params: {
           return {
             ok: false,
             error:
-              'Data peserta tersimpan, namun pencatatan bukti pembayaran ke tabel payments gagal. Pastikan migrasi SQL 004_payment_proofs_storage.sql sudah dijalankan.',
+              'Data peserta tersimpan, namun pencatatan bukti pembayaran ke tabel payments gagal. Jalankan migrasi SQL 005_fix_public_registration_and_visibility.sql di Supabase.',
           };
         }
 
-        const createdParticipant: Participant = typedView
-          ? {
-              id: typedView.id,
-              registrationId: typedView.registration_id,
-              fullName: typedView.full_name,
-              efootballUsername: typedView.efootball_username,
-              whatsappNumber: '',
-              email: '',
-              clubName:
-                typedView.club_name && typedView.club_name !== 'Independen'
-                  ? typedView.club_name
-                  : cleanedClub || undefined,
-              status: typedView.status,
-              seed: typedView.seed ?? undefined,
-              eliminated: typedView.eliminated,
-              registeredAt: typedView.created_at,
-              paymentStatus: 'Pending',
-              agreedToRules: true,
-            }
-          : {
-              id: participantUuid,
-              registrationId: candidateRegistrationId,
-              fullName: cleanedFullName,
-              efootballUsername: cleanedUsername,
-              whatsappNumber: '',
-              email: '',
-              clubName: cleanedClub || undefined,
-              status: 'Pending',
-              eliminated: false,
-              registeredAt: new Date().toISOString(),
-              paymentStatus: 'Pending',
-              agreedToRules: true,
-            };
+        const createdParticipant: Participant = {
+          id: typedView.id,
+          registrationId: typedView.registration_id,
+          fullName: typedView.full_name,
+          efootballUsername: typedView.efootball_username,
+          whatsappNumber: '',
+          email: '',
+          clubName:
+            typedView.club_name && typedView.club_name !== 'Independen'
+              ? typedView.club_name
+              : cleanedClub || undefined,
+          status: typedView.status,
+          seed: typedView.seed ?? undefined,
+          eliminated: typedView.eliminated,
+          registeredAt: typedView.created_at,
+          paymentStatus: 'Pending',
+          agreedToRules: true,
+        };
 
         const createdPayment: PaymentRecord = {
           id: `pay-${participantUuid}`,
@@ -763,7 +899,7 @@ export async function submitPublicRegistration(params: {
           payerAccountName,
           proofStoragePath,
           proofFileName: proofFile.name.slice(0, 140),
-          proofMimeType: proofFile.type,
+          proofMimeType,
           proofFileSize: proofFile.size,
           createdAt: new Date().toISOString(),
         };

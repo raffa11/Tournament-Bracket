@@ -3,7 +3,12 @@
 ## 1. Membuat Project Supabase
 1. Buka [supabase.com](https://supabase.com) dan buat project baru (disarankan region **Singapore (ap-southeast-1)** untuk latensi terbaik ke Indonesia).
 2. Buka **SQL Editor** di dashboard Supabase Anda.
-3. Salin dan jalankan seluruh isi file `supabase/migrations/001_initial_schema.sql`.
+3. Jalankan seluruh file migrasi secara berurutan:
+   - `supabase/migrations/001_initial_schema.sql`
+   - `supabase/migrations/002_phase8_realtime.sql`
+   - `supabase/migrations/003_update_fee_schedule_venue.sql`
+   - `supabase/migrations/004_payment_proofs_storage.sql`
+   - `supabase/migrations/005_fix_public_registration_and_visibility.sql`
 
 ## 2. Mengatur Variabel Lingkungan
 Buka **Project Settings → API** di dashboard Supabase, lalu tambahkan ke `.env` lokal atau **Environment Variables** di Vercel / AI Studio Secrets:

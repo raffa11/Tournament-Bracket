@@ -92,6 +92,9 @@ export function BracketPage({
     return round0Matches.length * 2;
   }, [matches]);
 
+  const confirmedCount = participants.filter((p) => p.status === 'Confirmed').length;
+  const pendingCount = participants.filter((p) => p.status === 'Pending').length;
+
   const isViewingPersistedBracket =
     matches.length > 0 && persistedCapacity === selectedPreset;
 
@@ -421,8 +424,9 @@ export function BracketPage({
           </span>
         ) : (
           <span className="font-semibold text-[#15803D]">
-            Bagan aktif turnamen ({participants.filter((p) => p.status === 'Confirmed').length}/
-            {activeTournamentPreset} peserta terkonfirmasi)
+            Bagan aktif turnamen ({confirmedCount}/{activeTournamentPreset} peserta
+            terkonfirmasi
+            {pendingCount > 0 ? ` · ${pendingCount} menunggu verifikasi admin` : ''})
           </span>
         )}
       </div>

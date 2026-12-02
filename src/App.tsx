@@ -218,6 +218,30 @@ function TournamentShell() {
     return () => unsubscribe();
   }, [accessStatus, config.id, refreshAdminData, refreshPublicData]);
 
+  // Reconcile state across devices when returning to tab or browser window
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+
+    let lastSyncAt = 0;
+    const triggerFocusSync = () => {
+      if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastSyncAt < 2500) return;
+      lastSyncAt = now;
+      void refreshPublicData();
+      if (accessStatus === 'authorized' && environmentRef.current === 'admin') {
+        void refreshAdminData();
+      }
+    };
+
+    window.addEventListener('focus', triggerFocusSync);
+    document.addEventListener('visibilitychange', triggerFocusSync);
+    return () => {
+      window.removeEventListener('focus', triggerFocusSync);
+      document.removeEventListener('visibilitychange', triggerFocusSync);
+    };
+  }, [accessStatus, refreshAdminData, refreshPublicData]);
+
   // Server-anchored 1-second display tick when any match has a running timer
   const hasRunningTimer = useMemo(
     () => matches.some((m) => m.timerStatus === 'running' && m.status !== 'Completed'),

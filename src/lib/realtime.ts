@@ -90,7 +90,7 @@ export function subscribeTournamentRealtime({
     );
   }
 
-  // Admin sessions also receive live registration inserts/updates/deletes from `participants`
+  // Admin sessions also receive live registration & payment proof updates
   if (isAdmin) {
     channel = channel.on(
       'postgres_changes',
@@ -98,6 +98,17 @@ export function subscribeTournamentRealtime({
         event: '*',
         schema: 'public',
         table: 'participants',
+        filter: `tournament_id=eq.${tournamentUuid}`,
+      },
+      () => scheduleSync('postgres_change')
+    );
+
+    channel = channel.on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'payments',
         filter: `tournament_id=eq.${tournamentUuid}`,
       },
       () => scheduleSync('postgres_change')
